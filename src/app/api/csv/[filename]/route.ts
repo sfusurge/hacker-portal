@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 type CsvOption = { value: string; name: string };
@@ -8,7 +8,38 @@ const CACHE_DURATION = 24 * 60 * 60 * 1000; // 24 hours
 const ALLOWED_FILES = ['majors', 'schools', 'countries'] as const;
 const FILES_WITH_HEADER = ['majors', 'schools'] as const;
 
-const cache = new Map<string, { data: CsvOption[]; expires: number }>();
+const cache = new Map<
+    string,
+    { data: CsvOption[]; expires: number; mtimeMs: number }
+>();
+
+const ACRONYM_STOP_WORDS = new Set([
+    'of',
+    'the',
+    'and',
+    'for',
+    'at',
+    'in',
+    'on',
+    'a',
+    'an',
+    '&',
+]);
+
+/** Initials of the meaningful words: University of British Columbia -> UBC. */
+function schoolAcronym(name: string): string {
+    const words = name
+        .replace(/[^A-Za-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter(Boolean);
+    const significant = words.filter(
+        (word) => !ACRONYM_STOP_WORDS.has(word.toLowerCase())
+    );
+    return (significant.length > 0 ? significant : words)
+        .map((word) => word[0])
+        .join('')
+        .toUpperCase();
+}
 
 function parseCSV(text: string, skipHeader: boolean): CsvOption[] {
     const lines = skipHeader ? text.split('\n').slice(1) : text.split('\n');
@@ -34,13 +65,14 @@ async function getCsvData(filename: string): Promise<CsvOption[]> {
     }
 
     const now = Date.now();
+    const filePath = path.join(process.cwd(), 'public', `${filename}.csv`);
+    const { mtimeMs } = statSync(filePath);
     const cached = cache.get(filename);
 
-    if (cached && now < cached.expires) {
+    if (cached && now < cached.expires && cached.mtimeMs === mtimeMs) {
         return cached.data;
     }
 
-    const filePath = path.join(process.cwd(), 'public', `${filename}.csv`);
     const text = readFileSync(filePath, 'utf-8');
     const skipHeader = FILES_WITH_HEADER.includes(filename as any);
     const data = parseCSV(text, skipHeader);
@@ -48,6 +80,7 @@ async function getCsvData(filename: string): Promise<CsvOption[]> {
     cache.set(filename, {
         data,
         expires: now + CACHE_DURATION,
+        mtimeMs,
     });
 
     return data;
@@ -80,9 +113,39 @@ export async function GET(
 
         const data = await getCsvData(filename);
 
-        const filtered = q
+        let filtered = q
             ? data.filter((item) => item.name.toLowerCase().includes(q))
             : data;
+
+        // Queries like UBC, SFU, MIT or CICCC never appear in the school
+        // names themselves, so match school initials too. Prefix matches are
+        // only useful for short queries; long ones must match exactly.
+        if (filename === 'schools' && q.length >= 2) {
+            const matchAcronymPrefix = q.length < 5;
+            const seen = new Set(
+                filtered.map((item) => item.value.toLowerCase())
+            );
+            const exact: CsvOption[] = [];
+            const prefixed: CsvOption[] = [];
+
+            for (const item of data) {
+                const key = item.value.toLowerCase();
+                if (seen.has(key)) continue;
+
+                const acronym = schoolAcronym(item.name).toLowerCase();
+                if (!acronym) continue;
+
+                if (acronym === q) {
+                    seen.add(key);
+                    exact.push(item);
+                } else if (matchAcronymPrefix && acronym.startsWith(q)) {
+                    seen.add(key);
+                    prefixed.push(item);
+                }
+            }
+
+            filtered = [...exact, ...filtered, ...prefixed];
+        }
 
         const paged = filtered.slice(offset, offset + limit);
 
