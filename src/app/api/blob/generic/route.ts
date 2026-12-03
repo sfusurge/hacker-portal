@@ -12,6 +12,7 @@ import path from 'path';
 const allowedFormats = ['image/jpeg', 'image/png', 'application/pdf']; // TODO: add additional allowed format if needed
 
 const maxAllowedSize = 16 * 1024 * 1024;
+const maxResumeSize = 5 * 1024 * 1024;
 
 const fileNameFormat =
     /^[a-zA-Z0-9-_=+().,\[\]\{\}`~!@#$% %^&']*\.?[a-zA-Z0-9]*$/;
@@ -96,6 +97,7 @@ export async function POST(request: Request) {
 
                 validateUploadPath(pathname, uploadPath);
 
+                const isResume = uploadPath === 'resumes';
                 let allowOverwrite = false;
                 if (uploadPath === 'submissions') {
                     const teamMatch = pathname.match(
@@ -129,10 +131,14 @@ export async function POST(request: Request) {
                 );
 
                 return {
-                    allowedContentTypes: allowedFormats,
+                    allowedContentTypes: isResume
+                        ? ['application/pdf']
+                        : allowedFormats,
                     addRandomSuffix: false,
                     allowOverwrite,
-                    maximumSizeInBytes: maxAllowedSize,
+                    maximumSizeInBytes: isResume
+                        ? maxResumeSize
+                        : maxAllowedSize,
                     tokenPayload: pathname,
                 };
             },
