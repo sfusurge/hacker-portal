@@ -29,6 +29,7 @@ export type HackathonEventPagePayload = {
     dates: string;
     websiteLabel: string;
     websiteHref: string;
+    faqHref?: string | null;
     recapHref: string | null;
     hackerPackageHref?: string | null;
     projectsHref?: string | null;
@@ -162,6 +163,7 @@ const eventPagePayloadSchema = z.object({
     mobileBannerSrc: z.string().max(2000).default(''),
     websiteLabel: z.string().max(255).default(''),
     websiteHref: z.string().max(2000).default(''),
+    faqHref: z.string().max(2000).default(''),
     recapHref: z.string().max(2000).default(''),
     hackerPackageHref: z.string().max(2000).default(''),
     projectsHref: z.string().max(2000).default(''),
