@@ -2,7 +2,7 @@
 
 import { type PrimitiveAtom, useAtom, WritableAtom } from 'jotai';
 import type { QuestionApiDropdown } from '../types';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useId } from 'react';
 import { ApiDropdown } from '@/components/ui/ApiDropdown/ApiDropdown';
 import style from './ApiDropdownInput.module.css';
 
@@ -18,6 +18,7 @@ export function ApiDropdownInput({
     const [question, setQuestion] = useAtom(dataAtom);
     const [errorMsg, setErrorMsg] = useState('');
     const [isInvalid, setIsInvalid] = useState(false);
+    const errorId = useId();
     const inputRef = useRef<HTMLInputElement>(null);
 
     const getErrorMessage = useCallback(() => {
@@ -122,7 +123,12 @@ export function ApiDropdownInput({
                 readOnly={disabled}
                 placeholder={question.placeHolder || question.title}
                 isInvalid={isInvalid}
+                allowCustom={question.allowCustom ?? false}
+                errorId={errorId}
             />
+            <p id={errorId} className={style.errorText} aria-live="polite">
+                {errorMsg}
+            </p>
         </div>
     );
 }

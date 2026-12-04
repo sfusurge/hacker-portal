@@ -26,6 +26,7 @@ type MajorOptionsProps = {
     placeholder?: string;
     debounceMs?: number;
     isInvalid?: boolean;
+    errorId?: string;
 };
 
 export function MajorOptions({
@@ -36,6 +37,7 @@ export function MajorOptions({
     placeholder = 'Search for Major / Area of Study',
     debounceMs = 300,
     isInvalid = false,
+    errorId,
 }: MajorOptionsProps) {
     const { toast } = useToast();
     const [fetchedOptions, setFetchedOptions] = useState<MajorOptions[]>([]);
@@ -249,6 +251,7 @@ export function MajorOptions({
             placeholder={placeholder}
             readOnly={readOnly}
             isInvalid={isInvalid}
+            errorId={errorId}
             hasValue={selectedValues.length > 0}
             onClear={clearSelection}
             listRef={scrollRef}

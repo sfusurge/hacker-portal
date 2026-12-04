@@ -4,6 +4,7 @@
 
     width: 20px;
     height: 20px;
+    flex-shrink: 0;
 
     align-self: flex-start;
 
@@ -11,8 +12,6 @@
     border: 1px solid #525252;
 
     background-color: #262626;
-    background-size: 12px 12px;
-    background-position: center center;
 
     transition: all ease-out 400ms;
 
@@ -55,6 +54,7 @@
     border-radius: 8px;
     background-color: var(--background-neutral-secondary);
 
+    box-sizing: border-box;
     width: auto;
     max-width: 480px;
 
@@ -68,11 +68,10 @@
 
 .inlineLabel::before {
     align-self: center;
-    flex-shrink: 0;
 }
 
 .inlineLabel > input + * {
-    width: calc(100% - 28px);
+    width: calc(100% - 32px);
 }
 
 .label:has(input:checked) {
@@ -82,9 +81,15 @@
 
 .label:has(input:user-invalid),
 form[data-validated] .label:has(input:invalid) {
-    border-color: var(--danger-500);
+    border-color: var(--danger-500) !important;
 }
 
+.label:has(input:user-invalid)::before,
+form[data-validated] .label:has(input:invalid)::before {
+    border-color: var(--danger-500) !important;
+}
+
+/* The inner-span variant (ui/checkbox/checkbox.tsx) needs white text once checked. */
 .label:has(input:checked) .inlineLabel {
     color: white;
 }
@@ -93,4 +98,21 @@ form[data-validated] .label:has(input:invalid) {
     position: absolute;
     opacity: 0;
     pointer-events: none;
+}
+
+.errorHolder {
+    max-width: 480px;
+}
+
+.errorText {
+    display: none;
+}
+
+.errorHolder:has(input:user-invalid) .errorText,
+form[data-validated] .errorHolder:has(input:invalid) .errorText {
+    display: block;
+    color: var(--color-danger-400);
+    font-size: 12px;
+    line-height: 1rem;
+    padding-top: 0.25rem;
 }

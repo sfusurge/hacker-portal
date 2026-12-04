@@ -3,15 +3,16 @@ import {
     ComponentProps,
     CSSProperties,
     forwardRef,
+    useId,
     useImperativeHandle,
     useMemo,
     useRef,
+    useState,
 } from 'react';
 import type { ReactNode } from 'react';
 import style from './input.module.css';
 
 type InputProps = ComponentProps<'input'> & {
-    /** Renders a leading icon inside the field (adds left padding). */
     icon?: ReactNode;
 };
 
@@ -90,6 +91,8 @@ export const FormTextInput = forwardRef<
         ref
     ) => {
         const inputRef = useRef<HTMLInputElement | null>(null);
+        const errorId = useId();
+        const [showError, setShowError] = useState(false);
         useImperativeHandle(ref, () => inputRef.current as HTMLInputElement);
 
         const timer = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -145,6 +148,7 @@ export const FormTextInput = forwardRef<
                     )}
                     <Input
                         {...props}
+                        aria-describedby={errorId}
                         type={type}
                         defaultValue={defaultValue}
                         className={cn(
@@ -167,13 +171,18 @@ export const FormTextInput = forwardRef<
                                 change();
                             }
                         }}
-                        onBlur={() => {
+                        onInvalid={() => setShowError(true)}
+                        onBlur={(e) => {
+                            if (!e.currentTarget.validity.valid) {
+                                setShowError(true);
+                            }
                             if (!lazy) {
                                 return;
                             }
                             change();
                         }}
                         onChange={() => {
+                            setShowError(false);
                             if (!lazy) {
                                 return;
                             }
@@ -187,6 +196,9 @@ export const FormTextInput = forwardRef<
                         }}
                     ></Input>
                 </div>
+                <p id={errorId} className={style.errorText} aria-live="polite">
+                    {showError ? (errorMsg ?? 'Invalid') : ''}
+                </p>
             </div>
         );
     }

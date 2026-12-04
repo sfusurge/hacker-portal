@@ -39,23 +39,26 @@ form[data-validated] .textinput.formatAsHeading:invalid {
     border-bottom: 2px solid var(--danger-500) !important;
 }
 
-.inputHolder:has(.textinput:user-invalid)::after,
-.inputHolder:has(.textinput:invalid:not(:placeholder-shown))::after,
-form[data-validated] .inputHolder:has(.textinput:invalid)::after {
-    content: var(--errorMsg);
+.errorText {
+    display: none;
     color: var(--color-danger-400);
-    font-size: smaller;
+    font-size: 12px;
     max-width: calc(100% - 2rem);
     line-height: 1rem;
+    padding-top: 4px;
+}
+
+.inputHolder:has(.textinput:user-invalid) .errorText,
+.inputHolder:has(.textinput:invalid:not(:placeholder-shown)) .errorText,
+form[data-validated] .inputHolder:has(.textinput:invalid) .errorText {
     display: block;
-    padding-top: 0.2rem;
 }
 
 .inputHolder.hasError::after {
-    font-size: smaller;
+    font-size: 12px;
     line-height: 1rem;
     display: block;
-    padding-top: 0.2rem;
+    padding-top: 4px;
     /* height: 20px; */
     color: transparent;
 }

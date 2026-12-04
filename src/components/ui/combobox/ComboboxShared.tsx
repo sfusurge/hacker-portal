@@ -131,17 +131,12 @@ type ComboboxShellProps = {
     hasValue?: boolean;
     onClear?: () => void;
     children: ReactNode;
-    /** Sticky content above the scrollable list (e.g. search). */
     header?: ReactNode;
-    /** Content rendered below the trigger (e.g. Other text field). */
     belowTrigger?: ReactNode;
     listRef?: RefObject<HTMLDivElement | null>;
     matchTriggerWidth?: boolean;
-    /**
-     * Reserve a fixed list height so async option loads don't resize the
-     * popover and flip its collision side mid-open.
-     */
     stableListHeight?: boolean;
+    errorId?: string;
 };
 
 /** ComboboxOptionRow min-h (2.75rem); list shows this many rows before scrolling. */
@@ -164,10 +159,10 @@ export function ComboboxShell({
     listRef,
     matchTriggerWidth = true,
     stableListHeight = false,
+    errorId,
 }: ComboboxShellProps) {
     const triggerRef = useRef<HTMLButtonElement>(null);
     const [contentWidth, setContentWidth] = useState<number | undefined>();
-
     useLayoutEffect(() => {
         if (!matchTriggerWidth || !open) return;
         const el = triggerRef.current;
@@ -185,6 +180,7 @@ export function ComboboxShell({
                         ref={triggerRef}
                         type="button"
                         data-validation-control
+                        aria-describedby={errorId}
                         disabled={readOnly}
                         className={cn(
                             'flex min-w-0 items-center justify-between gap-2',
@@ -255,13 +251,14 @@ export function ComboboxShell({
                         e.preventDefault();
                         search?.focus();
                     }}
-                    style={
-                        matchTriggerWidth && contentWidth
+                    style={{
+                        ...(matchTriggerWidth && contentWidth
                             ? { width: contentWidth }
-                            : undefined
-                    }
+                            : {}),
+                        animation: open ? undefined : 'none',
+                    }}
                     className={cn(
-                        'mr-0 flex max-w-[min(480px,calc(100vw-2rem))] flex-col gap-1 overflow-hidden p-1 text-white',
+                        'mr-0 flex max-h-[var(--radix-popover-content-available-height)] max-w-[min(480px,calc(100vw-2rem))] flex-col gap-1 overflow-hidden p-1 text-white',
                         'rounded-lg border border-neutral-600/30 bg-neutral-800',
                         'shadow-[0px_1px_3px_0px_rgba(0,0,0,0.12),0px_1px_2px_-1px_rgba(0,0,0,0.12)]'
                     )}
@@ -269,7 +266,7 @@ export function ComboboxShell({
                     {header}
                     <div
                         ref={listRef}
-                        className="min-h-0 overflow-y-auto"
+                        className="min-h-0 overflow-y-auto overscroll-contain"
                         style={
                             stableListHeight
                                 ? { height: LIST_MAX_HEIGHT }
