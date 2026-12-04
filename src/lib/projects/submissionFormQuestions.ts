@@ -151,8 +151,12 @@ function getSiblingQuestionValue(
     questionId: number
 ): unknown {
     const sibling = siblings.find((q) => q.questionId === questionId);
-    if (!sibling || !('value' in sibling)) return undefined;
-    return (sibling as { value?: unknown }).value;
+    if (!sibling) return undefined;
+    if ('value' in sibling) return (sibling as { value?: unknown }).value;
+    if ('selection' in sibling) {
+        return (sibling as { selection?: unknown }).selection;
+    }
+    return undefined;
 }
 
 export function isSubmissionQuestionDisabled(
