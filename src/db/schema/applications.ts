@@ -34,6 +34,14 @@ export const applicationStatusEnum = pgEnum('application_status', [
     'Accepted - RSVP to Confirm',
 ]);
 
+export type WaiverStatusEnum = 'not_required' | 'required' | 'verified';
+
+export const waiverStatusEnum = pgEnum('waiver_status', [
+    'not_required',
+    'required',
+    'verified',
+]);
+
 export const applications = pgTable(
     'applications',
     {
@@ -51,6 +59,9 @@ export const applications = pgTable(
             .notNull(),
         flagged: boolean('flagged').default(false).notNull(),
         hsFlagged: boolean('hs_flagged').default(false).notNull(),
+        waiverStatus: waiverStatusEnum('waiver_status')
+            .default('not_required')
+            .notNull(),
         response: json().notNull(),
         createdDate: timestamp('created_date').defaultNow().notNull(),
         lastEmailSent: text('last_email_sent').notNull().default('N/A'),
@@ -92,6 +103,12 @@ export type ApplicationStatus = (typeof APPLICATION_STATUS_ENUM)[number];
 
 export const ApplicationStatusSchema = z.enum(APPLICATION_STATUS_ENUM);
 
+export const waiverStatusSchema = z.enum([
+    'not_required',
+    'required',
+    'verified',
+]);
+
 export const updateApplicationStatusSchema = z.object({
     hackathonId: z.number().int(),
     userId: z.number().int(),
@@ -99,6 +116,7 @@ export const updateApplicationStatusSchema = z.object({
     pendingStatus: ApplicationStatusSchema.optional(),
     flagged: z.boolean().optional(),
     hsFlagged: z.boolean().optional(),
+    waiverStatus: waiverStatusSchema.optional(),
     response: z.record(z.string(), z.any()).optional(),
 });
 
@@ -109,6 +127,7 @@ export const batchUpdateApplicationStatusSchema = z.object({
     pendingStatus: ApplicationStatusSchema.optional(),
     flagged: z.boolean().optional(),
     hsFlagged: z.boolean().optional(),
+    waiverStatus: waiverStatusSchema.optional(),
 });
 
 export const updateRsvpMailSentSchema = z.object({
