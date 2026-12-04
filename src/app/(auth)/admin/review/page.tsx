@@ -17,6 +17,7 @@ import {
     getApplicationResponseField,
     getApplicationResponseString,
 } from '@/lib/applications/applicationReviewExport';
+import { getEffectiveWaiverStatus } from '@/lib/applications/under19';
 
 export type { Applicant };
 
@@ -237,6 +238,10 @@ function transformResponse(
                 pendingStatus: item.pendingStatus,
                 flagged: Boolean(item.flagged),
                 hsFlagged: Boolean(item.hsFlagged),
+                waiverStatus: getEffectiveWaiverStatus(
+                    Boolean(item.hsFlagged),
+                    item.waiverStatus ?? 'not_required'
+                ),
                 lastEmailSent,
                 applicationDate: new Date(item.createdDate),
                 members,

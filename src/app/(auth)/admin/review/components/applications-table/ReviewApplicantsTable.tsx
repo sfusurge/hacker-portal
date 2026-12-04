@@ -53,13 +53,12 @@ import {
 } from '../ReviewTableFilters';
 import { BulkEmailModal } from './BulkEmailModal';
 import {
-    matchesFlaggedFilter,
     ReviewTablePagination,
     ReviewTableToolbar,
     SelectionActionBar,
 } from './ReviewTableChrome';
 import { reviewTableStickyColumnProps, SortIndicator } from './tablePrimitives';
-import { sideCardAtomSJ, type Applicant, type FlaggedFilter } from './types';
+import { sideCardAtomSJ, type Applicant } from './types';
 import { useMarqueeRowSelection } from './useMarqueeRowSelection';
 import { useReviewApplicantMutations } from './useReviewApplicantMutations';
 import { useReviewTableColumns } from './useReviewTableColumns';
@@ -196,10 +195,10 @@ export function ReviewApplicantsTable({
         Record<string, string>
     >({});
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
-    const [applicantTab, setApplicantTab] = useState<'all' | 'flagged'>('all');
-    const [flaggedFilter, setFlaggedFilter] = useState<FlaggedFilter>('both');
-    const [stickyFlaggedIds, setStickyFlaggedIds] =
-        useState<Set<number> | null>(null);
+    const [applicantTab, setApplicantTab] = useState<
+        'all' | 'flagged' | 'under19'
+    >('all');
+    const [stickyTabIds, setStickyTabIds] = useState<Set<number> | null>(null);
     const [filterMenuOpen, setFilterMenuOpen] = useState(false);
     const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
     const tableScrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -243,13 +242,20 @@ export function ReviewApplicantsTable({
     useEffect(() => {
         setPagination((prev) => ({ ...prev, pageIndex: 0 }));
         setRowSelection({});
-    }, [applicantTab, flaggedFilter]);
+    }, [applicantTab]);
 
-    const regularFlaggedCount = useMemo(
-        () => data.filter((row) => row.flagged && !row.hsFlagged).length,
-        [data]
-    );
-    const highschoolerCount = useMemo(
+    useEffect(() => {
+        if (applicantTab === 'under19') return;
+        setColumnFilters((prev) => prev.filter((f) => f.id !== 'waiver'));
+        setFilterValueLabels((prev) => {
+            if (!('waiver' in prev)) return prev;
+            const next = { ...prev };
+            delete next.waiver;
+            return next;
+        });
+    }, [applicantTab]);
+
+    const under19Count = useMemo(
         () => data.filter((row) => row.hsFlagged).length,
         [data]
     );
@@ -258,56 +264,33 @@ export function ReviewApplicantsTable({
         [data]
     );
 
-    const handleApplicantTabChange = (tab: 'all' | 'flagged') => {
-        if (tab === 'flagged') {
-            setStickyFlaggedIds(
-                new Set(
-                    data
-                        .filter((row) =>
-                            matchesFlaggedFilter(
-                                flaggedFilter,
-                                row.flagged,
-                                row.hsFlagged
-                            )
-                        )
-                        .map((row) => row.id)
-                )
-            );
-        } else {
-            setStickyFlaggedIds(null);
-        }
+    const handleApplicantTabChange = (tab: 'all' | 'flagged' | 'under19') => {
         setApplicantTab(tab);
-    };
-
-    const handleFlaggedFilterChange = (filter: FlaggedFilter) => {
-        setFlaggedFilter(filter);
-        setStickyFlaggedIds(
-            new Set(
-                data
-                    .filter((row) =>
-                        matchesFlaggedFilter(filter, row.flagged, row.hsFlagged)
-                    )
-                    .map((row) => row.id)
-            )
-        );
-        setApplicantTab('flagged');
-    };
-
-    const tableData = useMemo(
-        () =>
-            applicantTab === 'flagged'
-                ? data.filter(
-                      (row) =>
-                          matchesFlaggedFilter(
-                              flaggedFilter,
-                              row.flagged,
-                              row.hsFlagged
-                          ) ||
-                          (stickyFlaggedIds?.has(row.id) ?? false)
+        setStickyTabIds(
+            tab === 'all'
+                ? null
+                : new Set(
+                      data
+                          .filter((row) =>
+                              tab === 'flagged'
+                                  ? row.flagged || row.hsFlagged
+                                  : row.hsFlagged
+                          )
+                          .map((row) => row.id)
                   )
-                : data,
-        [applicantTab, data, flaggedFilter, stickyFlaggedIds]
-    );
+        );
+    };
+
+    const tableData = useMemo(() => {
+        if (applicantTab === 'all') return data;
+        return data.filter(
+            (row) =>
+                (applicantTab === 'flagged'
+                    ? row.flagged || row.hsFlagged
+                    : row.hsFlagged) ||
+                (stickyTabIds?.has(row.id) ?? false)
+        );
+    }, [applicantTab, data, stickyTabIds]);
 
     const {
         batchUpdateApplicationStatus,
@@ -320,6 +303,7 @@ export function ReviewApplicantsTable({
     const defaultColumns = useReviewTableColumns({
         extraColumns,
         showLocationColumn,
+        showWaiverColumn: applicantTab === 'under19',
         isPendingUpdate: isPending,
         applicationDataMap,
         lastSelectionAnchorRef,
@@ -489,9 +473,18 @@ export function ReviewApplicantsTable({
                 label: 'Pending status',
                 kind: 'pendingStatus',
             },
+            ...(applicantTab === 'under19'
+                ? [
+                      {
+                          id: 'waiver',
+                          label: 'Waiver',
+                          kind: 'values' as const,
+                      },
+                  ]
+                : []),
             ...multiValueFilterFields,
         ];
-    }, [multiValueFilterFields]);
+    }, [applicantTab, multiValueFilterFields]);
 
     const getFilterValueOptions = useCallback(
         (field: ReviewFilterField) => {
@@ -500,6 +493,12 @@ export function ReviewApplicantsTable({
             }
             if (field.kind === 'pendingStatus') {
                 return getPendingStatusFilterOptions(showLocationColumn);
+            }
+            if (field.id === 'waiver') {
+                return [
+                    { value: 'required', label: 'Required' },
+                    { value: 'verified', label: 'Verified' },
+                ];
             }
 
             const unique = new Set<string>();
@@ -663,11 +662,8 @@ export function ReviewApplicantsTable({
             <ReviewTableToolbar
                 applicantTab={applicantTab}
                 onApplicantTabChange={handleApplicantTabChange}
-                flaggedFilter={flaggedFilter}
-                onFlaggedFilterChange={handleFlaggedFilterChange}
                 flaggedCount={flaggedCount}
-                regularFlaggedCount={regularFlaggedCount}
-                highschoolerCount={highschoolerCount}
+                under19Count={under19Count}
                 globalFilter={searchInput}
                 onGlobalFilterChange={setSearchInput}
                 filterMenuOpen={filterMenuOpen}
@@ -743,11 +739,23 @@ export function ReviewApplicantsTable({
                         onFlag={(type) =>
                             void batchUpdateApplicants(
                                 table.getSelectedRowModel().rows,
-                                type === 'highschooler'
-                                    ? { flagged: false, hsFlagged: true }
-                                    : type === 'clear'
-                                      ? { flagged: false, hsFlagged: false }
-                                      : { flagged: true, hsFlagged: false }
+                                type === 'flagUnder19'
+                                    ? {
+                                          flagged: true,
+                                          hsFlagged: true,
+                                          waiverStatus: 'required',
+                                      }
+                                    : type === 'highschooler'
+                                      ? {
+                                            hsFlagged: true,
+                                            waiverStatus: 'required',
+                                        }
+                                      : type === 'clear'
+                                        ? {
+                                              flagged: false,
+                                              hsFlagged: false,
+                                          }
+                                        : { flagged: true }
                             )
                         }
                     />
