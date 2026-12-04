@@ -23,7 +23,7 @@ export function scrollToFirstInvalidInForm(
     scrollContainer?: HTMLElement | null
 ) {
     if (!form) return;
-    form.reportValidity();
+    form.checkValidity();
 
     const id = findFirstInvalidQuestionId(questions);
     const target =
@@ -37,6 +37,18 @@ export function scrollToFirstInvalidInForm(
     if (!target) return;
 
     const el = target.closest<HTMLElement>('[data-question-id]') ?? target;
+
+    const controls = el.querySelectorAll<HTMLElement>(
+        'input, button, select, textarea'
+    );
+    const firstControl = [...controls].find(
+        (control) =>
+            control.getClientRects().length > 0 &&
+            control.tabIndex >= 0 &&
+            !control.hasAttribute('disabled')
+    );
+    firstControl?.focus({ preventScroll: true });
+
     const isMobile = matchMedia('(max-width: 767.5px)').matches;
     const offset = isMobile ? 88 : 24;
 
