@@ -85,6 +85,7 @@ export interface SubmitFileProps {
     file: Buffer | File | Blob;
     contentType?: string;
     onUploadProgress?: OnUploadProgressCallback;
+    abortSignal?: AbortSignal;
 }
 
 export async function submitFile({
@@ -95,10 +96,12 @@ export async function submitFile({
     uploadPath,
     onUploadProgress,
     contentType,
+    abortSignal,
 }: SubmitFileProps): Promise<PutBlobResult> {
     const blob = await upload(path, file, {
         onUploadProgress,
         contentType,
+        abortSignal,
         access: 'public',
         handleUploadUrl: '/api/blob/generic',
         clientPayload: JSON.stringify({

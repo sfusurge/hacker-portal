@@ -129,7 +129,7 @@ export function DesktopPageIndicator({
     indexAtom: PrimitiveAtom<number>;
 }) {
     const pageStates = useAtomValue(pageStateAtoms);
-    const { setIndex, tryReview } = useFormPageNavigation({
+    const { index, setIndex, tryReview } = useFormPageNavigation({
         indexAtom,
         pageStatesAtom: pageStateAtoms,
         pageCount: pageStates.length,
@@ -138,6 +138,8 @@ export function DesktopPageIndicator({
     return (
         <div className={style.pageStatusContainer}>
             {pageStates.map((item, stepIndex) => {
+                const isCurrent = stepIndex === index;
+
                 return (
                     <div key={stepIndex}>
                         <button
@@ -153,7 +155,14 @@ export function DesktopPageIndicator({
                             <span className="mr-2 flex-shrink-0">
                                 {getPageStatus(item)}
                             </span>
-                            <span className="flex-grow">{item.title}</span>
+                            <span
+                                className={cn(
+                                    'flex-grow',
+                                    isCurrent && style.pageStatusItemCurrent
+                                )}
+                            >
+                                {item.title}
+                            </span>
                         </button>
 
                         <div
@@ -175,7 +184,15 @@ export function DesktopPageIndicator({
                         }}
                     />
                 </span>
-                <span className="flex-grow">Review</span>
+                <span
+                    className={cn(
+                        'flex-grow',
+                        index === pageStates.length &&
+                            style.pageStatusItemCurrent
+                    )}
+                >
+                    Review
+                </span>
             </button>
         </div>
     );

@@ -45,6 +45,8 @@ import {
     useState,
 } from 'react';
 import { Label } from '@/components/ui/label/label';
+import { resolveEventFaqHref } from '@/components/home/eventPageConfig';
+import { showsNonCanadaWarning } from './nonCanadaWarning';
 import {
     computePageErrorState,
     submittedAtom,
@@ -83,8 +85,10 @@ import { InlineInput } from '@/components/application_components/InputFormCompon
 import { DateInput } from '@/components/application_components/InputFormComponents/DateInput';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import ReviewApplicationDialog from './ReviewApplicationDialog';
-import { isSubmissionQuestionDisabled } from '@/lib/projects/submissionFormQuestions';
-import { questionValueMatches } from '@/lib/applications/questionValueMatches';
+import {
+    isQuestionVisibleOnForm,
+    isSubmissionQuestionDisabled,
+} from '@/lib/projects/submissionFormQuestions';
 import { hackathonAtom } from '@/app/(auth)/ClientContext';
 import { MobileTopNav } from './MobileTopHeader';
 
@@ -483,22 +487,12 @@ function Question({
     const question = useAtomValue(questionAtom);
     const error = useMemo(() => atom<string | undefined>(undefined), []);
     const hackathon = useAtomValue(hackathonAtom);
+    const faqHref = resolveEventFaqHref(hackathon?.eventPagePayload);
 
     // hide question unless a sibling has the expected value.
     // when the question is hidden, clear its value so the the answers are not submitted.
     const setQuestion = useSetAtom(questionAtom);
-    const { visibleWhen } = question;
-
-    const isVisible = visibleWhen
-        ? questionValueMatches(
-              (
-                  siblings.find(
-                      (q) => q.questionId === visibleWhen.questionId
-                  ) as { value?: unknown } | undefined
-              )?.value,
-              visibleWhen.value
-          )
-        : true;
+    const isVisible = isQuestionVisibleOnForm(question, siblings);
 
     const isDisabled = isSubmissionQuestionDisabled(question, siblings);
     const isRequired = (question.required ?? false) && !isDisabled;
@@ -704,31 +698,7 @@ function Question({
         }
     }
 
-    const shouldShowNonCanadaWarning = useMemo(() => {
-        if (question.type !== 'api-dropdown') return false;
-        const apiDropdownQuestion = question as QuestionApiDropdown;
-        const isCountryQuestion =
-            apiDropdownQuestion.apiUrl.includes('country') ||
-            apiDropdownQuestion.title.toLowerCase().includes('country');
-        const selection =
-            typeof apiDropdownQuestion.selection === 'string'
-                ? apiDropdownQuestion.selection
-                : '';
-        if (!isCountryQuestion || !selection) return false;
-        return selection.trim().toLowerCase() !== 'canada';
-    }, [question]);
-
-    const [showNonCanadaWarning, setShowNonCanadaWarning] = useState(false);
-    useEffect(() => {
-        if (!shouldShowNonCanadaWarning) {
-            setShowNonCanadaWarning(false);
-            return;
-        }
-        const timeoutId = window.setTimeout(() => {
-            setShowNonCanadaWarning(true);
-        }, 180);
-        return () => window.clearTimeout(timeoutId);
-    }, [shouldShowNonCanadaWarning]);
+    const showNonCanadaWarning = showsNonCanadaWarning(question);
 
     if (!isVisible) return null;
 
@@ -759,17 +729,23 @@ function Question({
                                 {hackathon?.hackathonName} is an in-person event
                                 and requires attendance at SFU Burnaby. For
                                 questions about travel reimbursements, please{' '}
-                                <a
-                                    className="underline"
-                                    href={`${hackathon?.eventPagePayload?.websiteHref}/faq`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    tabIndex={
-                                        showNonCanadaWarning ? undefined : -1
-                                    }
-                                >
-                                    Read our FAQ
-                                </a>
+                                {faqHref ? (
+                                    <a
+                                        className="underline"
+                                        href={faqHref}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        tabIndex={
+                                            showNonCanadaWarning
+                                                ? undefined
+                                                : -1
+                                        }
+                                    >
+                                        Read our FAQ
+                                    </a>
+                                ) : (
+                                    'read our FAQ'
+                                )}
                                 .
                             </AlertDescription>
                         </Alert>

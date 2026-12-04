@@ -255,6 +255,7 @@ export interface QuestionCheckBoxInput extends Question {
     label?: string;
     trackName?: string;
     required?: boolean;
+    errorMsg?: string;
 }
 
 /**
@@ -326,6 +327,7 @@ export interface QuestionApiDropdown extends Question {
     apiUrl: string;
     selection: string;
     placeHolder?: string;
+    allowCustom?: boolean;
 }
 
 export interface QuestionMajorInput extends Question {
@@ -361,7 +363,9 @@ export interface QuestionDropdown extends Question {
     allowCustom?: boolean;
     customPlaceHolder?: string;
     allowMultiple?: boolean;
-    placeHoldder?: string; // Placeholder text for the dropdown button (note: typo in field name)
+    placeHolder?: string; // Placeholder text for the dropdown button
+    /** @deprecated Misspelled alias kept for legacy payloads. */
+    placeHoldder?: string;
     dropdownDescription?: string; // Description text shown inside the dropdown menu header
 }
 

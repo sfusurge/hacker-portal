@@ -1,11 +1,3 @@
-.inputRoot:has(div > input:invalid)::after {
-    display: block;
-    content: var(--errorMsg);
-    color: var(--color-danger-400);
-    font-size: smaller;
-    font-weight: 400;
-}
-
 .inputContainer {
     display: flex;
     gap: 0.5rem;

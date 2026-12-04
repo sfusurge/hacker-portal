@@ -1,7 +1,7 @@
 import { createCaller } from '@/server/appRouter';
 import { databaseClient } from '@/db/client';
 import { emailQueue, emailTemplates } from '@/db/schema/emails';
-import { getUserData } from '@/server/routers/usersRouter';
+import { getUserData } from '@/server/auth/sessionUser';
 import {
     TEST_HACKATHON_NAME,
     TEST_HACKATHON_START_DATE,
@@ -12,10 +12,10 @@ import {
 // revalidateTag() has no static-generation store outside a request, so stub it.
 vi.mock('next/cache', () => ({ revalidateTag: vi.fn() }));
 
-// The admin gate calls getUserData() from usersRouter (which reads the session).
-vi.mock('@/server/routers/usersRouter', async (importOriginal) => {
+// The admin gate reads the session user.
+vi.mock('@/server/auth/sessionUser', async (importOriginal) => {
     const actual =
-        await importOriginal<typeof import('@/server/routers/usersRouter')>();
+        await importOriginal<typeof import('@/server/auth/sessionUser')>();
     return { ...actual, getUserData: vi.fn() };
 });
 
@@ -58,7 +58,7 @@ describe('emailQueue router', () => {
 
     beforeEach(() => {
         vi.mocked(getUserData).mockReset();
-        asRole('admin');
+        asRole('owner');
         transportMock.sendMail.mockReset();
         transportMock.sendMail.mockImplementation(
             (_opts: unknown, cb: (e: unknown, i: unknown) => void) =>

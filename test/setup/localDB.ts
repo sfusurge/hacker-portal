@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import { databaseClient, db } from '@/db/client';
 import { PGlite } from '@electric-sql/pglite';
 import { sql } from 'drizzle-orm';
@@ -19,7 +20,7 @@ const { pushSchema } = await vi.hoisted(async () => {
     const pushSchema = async () => {
         const dbFolder = `vitest-db/test-${crypto.randomBytes(8).toString('hex')}`;
 
-        const command = `${drizzleKit} push --schema "./src/db/schema/*" --dialect postgresql --driver pglite --url ${dbFolder}`;
+        const command = `"${drizzleKit}" push --schema "./src/db/schema/*" --dialect postgresql --driver pglite --url ${dbFolder}`;
 
         try {
             console.log(`Running ${command}`);
@@ -46,6 +47,8 @@ vi.mock('@/db/client', async () => {
         await vi.importActual<typeof import('drizzle-orm/pglite')>(
             'drizzle-orm/pglite'
         );
+
+    mkdirSync('vitest-db', { recursive: true });
 
     const dbFolder = await pushSchema();
 

@@ -8,6 +8,7 @@ import {
     StatusEnum,
     updateApplicationStatusSchema,
     updateLastEmailSentSchema,
+    WaiverStatusEnum,
 } from '@/db/schema/applications';
 import { user } from '@/db/schema/users/users';
 import {
@@ -19,6 +20,7 @@ import {
     inArray,
     sql,
     count,
+    type SQL,
 } from 'drizzle-orm';
 import { z } from 'zod';
 import { InternalServerError } from '../exceptions';
@@ -46,6 +48,11 @@ import { hasAdminAccess } from '@/lib/auth/roles';
 import { hackathons } from '@/db/schema/hackathons';
 import { toSponsorResumeBankResponse } from '@/lib/applications/sponsorResumeBank';
 import type { InputFormPageData } from '@/components/application_components/types';
+import {
+    deriveWaiverStatus,
+    isUnder19FromApplication,
+    shouldSyncUnder19Flag,
+} from '@/lib/applications/under19';
 
 type UpdateApplicationInput = z.infer<typeof updateApplicationStatusSchema>;
 type UpdateLastEmailSentInput = z.infer<typeof updateLastEmailSentSchema>;
@@ -71,8 +78,72 @@ export async function applyApplicationStatusUpdate(
         payload['hsFlagged'] = input.hsFlagged;
     }
 
+    if (input.waiverStatus !== undefined) {
+        payload['waiverStatus'] = input.waiverStatus;
+    }
+
     if (input.response) {
         payload['response'] = input.response;
+    }
+
+    // Keep the auto Under-19 flag in sync with age-answer edits, but never wipe
+    // an admin override: only re-derive when the stored flag still matches the
+    // value derived from the previous response.
+    if (input.response || input.hsFlagged !== undefined) {
+        const [[existingApplication], [hackathonRow]] = await Promise.all([
+            databaseClient
+                .select({
+                    response: applications.response,
+                    hsFlagged: applications.hsFlagged,
+                    waiverStatus: applications.waiverStatus,
+                })
+                .from(applications)
+                .where(
+                    and(
+                        eq(applications.hackathonId, input.hackathonId),
+                        eq(applications.userId, input.userId)
+                    )
+                )
+                .limit(1),
+            databaseClient
+                .select({
+                    applicationQuestions: hackathons.applicationQuestions,
+                })
+                .from(hackathons)
+                .where(eq(hackathons.id, input.hackathonId))
+                .limit(1),
+        ]);
+
+        const applicationQuestionPages = (hackathonRow?.applicationQuestions ??
+            []) as InputFormPageData[];
+        const existingWaiverStatus =
+            existingApplication?.waiverStatus ?? 'not_required';
+
+        if (input.response && input.hsFlagged === undefined) {
+            const synced = shouldSyncUnder19Flag({
+                previousResponse: existingApplication?.response,
+                nextResponse: input.response,
+                pages: applicationQuestionPages,
+                storedHsFlagged: existingApplication?.hsFlagged ?? false,
+            });
+
+            if (synced !== null) {
+                payload['hsFlagged'] = synced;
+                payload['waiverStatus'] = deriveWaiverStatus(
+                    synced,
+                    existingWaiverStatus
+                );
+            }
+        } else if (input.hsFlagged === true) {
+            // Manual Under 19 flag: require the waiver unless it is verified.
+            // Combined Flag + Under 19 may explicitly mark it verified.
+            payload['waiverStatus'] = deriveWaiverStatus(
+                true,
+                input.waiverStatus === 'verified'
+                    ? 'verified'
+                    : existingWaiverStatus
+            );
+        }
     }
 
     const [application] = await databaseClient
@@ -129,6 +200,7 @@ export interface SubmitApplicationResponse {
     pendingStatus: StatusEnum;
     flagged: boolean;
     hsFlagged: boolean;
+    waiverStatus: WaiverStatusEnum;
 }
 
 export const applicationsRouter = router({
@@ -145,12 +217,33 @@ export const applicationsRouter = router({
                     );
                 }
 
+                const [hackathonQuestions] = await databaseClient
+                    .select({
+                        applicationQuestions: hackathons.applicationQuestions,
+                    })
+                    .from(hackathons)
+                    .where(eq(hackathons.id, input.hackathonId))
+                    .limit(1);
+
+                const applicationQuestionPages =
+                    (hackathonQuestions?.applicationQuestions ??
+                        []) as InputFormPageData[];
+                const under19 = isUnder19FromApplication(
+                    input.response,
+                    applicationQuestionPages
+                );
+
                 const [application] = await databaseClient
                     .insert(applications)
                     .values({
                         userId: user.id,
                         hackathonId: input.hackathonId,
                         response: input.response,
+                        hsFlagged: under19,
+                        waiverStatus: deriveWaiverStatus(
+                            under19,
+                            'not_required'
+                        ),
                     })
                     .onConflictDoNothing({
                         target: [applications.hackathonId, applications.userId],
@@ -529,7 +622,8 @@ export const applicationsRouter = router({
                 }
                 if (
                     input.flagged !== undefined ||
-                    input.hsFlagged !== undefined
+                    input.hsFlagged !== undefined ||
+                    input.waiverStatus !== undefined
                 ) {
                     throw new TRPCError({ code: 'UNAUTHORIZED' });
                 }
@@ -577,6 +671,7 @@ export const applicationsRouter = router({
                 currentStatus?: StatusEnum;
                 flagged?: boolean;
                 hsFlagged?: boolean;
+                waiverStatus?: WaiverStatusEnum | SQL;
             } = {};
             if (input.pendingStatus !== undefined) {
                 payload.pendingStatus = input.pendingStatus;
@@ -589,6 +684,16 @@ export const applicationsRouter = router({
             }
             if (input.hsFlagged !== undefined) {
                 payload.hsFlagged = input.hsFlagged;
+            }
+            if (input.hsFlagged === true && input.waiverStatus === undefined) {
+                payload.waiverStatus = sql`case when ${applications.waiverStatus} = 'verified' then 'verified'::waiver_status else 'required'::waiver_status end`;
+            }
+            if (input.waiverStatus !== undefined) {
+                payload.waiverStatus =
+                    input.waiverStatus === 'required' &&
+                    input.hsFlagged === true
+                        ? sql`case when ${applications.waiverStatus} = 'verified' then 'verified'::waiver_status else 'required'::waiver_status end`
+                        : input.waiverStatus;
             }
 
             const updatedApplications = await databaseClient
@@ -607,7 +712,8 @@ export const applicationsRouter = router({
                 (input.status !== undefined ||
                     input.pendingStatus !== undefined ||
                     input.flagged !== undefined ||
-                    input.hsFlagged !== undefined)
+                    input.hsFlagged !== undefined ||
+                    input.waiverStatus !== undefined)
             ) {
                 void publishReviewTableEvent({
                     hackathonId: input.hackathonId,
@@ -798,6 +904,7 @@ export interface ApplicationWithTeamInfo {
     pendingStatus: StatusEnum;
     flagged: boolean;
     hsFlagged: boolean;
+    waiverStatus: WaiverStatusEnum;
     createdDate: number;
     checkIns: {
         eventId: number;
@@ -816,5 +923,6 @@ export interface ApplicationInfo {
     pendingStatus: StatusEnum;
     flagged: boolean;
     hsFlagged: boolean;
+    waiverStatus: WaiverStatusEnum;
     createdDate: Date;
 }

@@ -60,6 +60,7 @@ export function defaultEventPagePayload(
         dates: DEFAULT_BANNER_CONFIG.dates,
         websiteLabel: `${hackathonName} event page`,
         websiteHref: DEFAULT_BANNER_CONFIG.websiteHref,
+        faqHref: null,
         recapHref: null,
         hackerPackageHref: null,
         projectsHref: null,
@@ -99,6 +100,29 @@ export function resolveProjectsHref(
         return STORMHACKS_DEVPOST_HREF;
     }
     return null;
+}
+export function resolveEventFaqHref(
+    payload:
+        | Pick<HackathonEventPagePayload, 'websiteHref' | 'faqHref'>
+        | null
+        | undefined
+): string | null {
+    const explicit = payload?.faqHref;
+    if (typeof explicit === 'string' && explicit.trim() !== '') {
+        return explicit.trim();
+    }
+
+    const raw = payload?.websiteHref;
+    const base =
+        typeof raw === 'string'
+            ? raw
+                  .trim()
+                  .replace(/[?#].*$/, '')
+                  .replace(/\/+$/, '')
+            : '';
+    if (!base) return null;
+
+    return `${base}/faq`;
 }
 
 type HackathonNavSource = {

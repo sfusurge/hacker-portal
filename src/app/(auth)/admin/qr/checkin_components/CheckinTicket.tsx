@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { ShieldCheckIcon } from '@heroicons/react/24/solid';
 import generateQRCode, { QROptions } from '@/server/generateQRCode';
 import { useEffect, useMemo, useState } from 'react';
 import CheckinButton from '@/app/(auth)/admin/qr/checkin_components/CheckInButton';
@@ -65,6 +66,7 @@ export default function CheckinTicket({
 
     const [checkInStatus, setCheckInStatus] = useState(false);
     const [checkInTime, setCheckInTime] = useState('N/A');
+    const [waiverConfirmOpen, setWaiverConfirmOpen] = useState(false);
     const isMultiCompletion = !variablePoints && maxCompletions > 1;
     const needsPointsInput = variablePoints || isMultiCompletion;
     const [pointsAwarded, setPointsAwarded] = useState(
@@ -105,6 +107,24 @@ export default function CheckinTicket({
                 (challengeId ?? 0) > 0,
         }
     );
+
+    const waiverQuery = trpc.checkIn.getWaiverState.useQuery(
+        {
+            hackathonId,
+            userId: currentHacker?.id ?? 0,
+        },
+        {
+            enabled:
+                open &&
+                !isChallenge &&
+                hackathonId > 0 &&
+                Boolean(currentHacker?.id),
+        }
+    );
+
+    const under19 = waiverQuery.data?.under19 === true;
+    const waiverStatus = waiverQuery.data?.waiverStatus ?? 'not_required';
+    const waiverRequired = under19 && waiverStatus !== 'verified';
 
     const hackathon = useAtomValue(hackathonAtom);
     const applicationQuestionPages = (hackathon?.applicationQuestionPages ??
@@ -248,18 +268,40 @@ export default function CheckinTicket({
             }
             challengeStatus.refetch();
         } else {
-            await submitCheckIn.mutateAsync({
-                userId: currentHacker.id,
-                eventId: eventId,
-                ...(awarded != null
-                    ? { pointsAwarded: awarded }
-                    : isMultiCompletion
-                      ? {
-                            pointsAwarded: timesToAward * pointsPerCompletion,
-                        }
-                      : {}),
-            });
-            checked.refetch();
+            if (waiverRequired) {
+                setWaiverConfirmOpen(true);
+                return;
+            }
+
+            try {
+                await submitCheckIn.mutateAsync({
+                    userId: currentHacker.id,
+                    eventId: eventId,
+                    ...(awarded != null
+                        ? { pointsAwarded: awarded }
+                        : isMultiCompletion
+                          ? {
+                                pointsAwarded:
+                                    timesToAward * pointsPerCompletion,
+                            }
+                          : {}),
+                });
+                await checked.refetch();
+                await waiverQuery.refetch();
+                setWaiverConfirmOpen(false);
+            } catch (error) {
+                const message = error instanceof Error ? error.message : '';
+                if (message.includes('WAIVER_REQUIRED')) {
+                    await waiverQuery.refetch();
+                    setWaiverConfirmOpen(true);
+                    return;
+                }
+                toast({
+                    title: message || 'Check-in failed',
+                    variant: 'error',
+                });
+                return;
+            }
         }
 
         toast({
@@ -268,6 +310,41 @@ export default function CheckinTicket({
                 : 'Successfully checked in!',
             variant: 'success',
         });
+    };
+
+    const confirmWaiverAndCheckIn = async () => {
+        if (!currentHacker?.id) return;
+
+        const pointsAwardedForWaiver = variablePoints
+            ? pointsAwarded
+            : isMultiCompletion
+              ? completions * pointsPerCompletion
+              : undefined;
+
+        try {
+            await submitCheckIn.mutateAsync({
+                userId: currentHacker.id,
+                eventId,
+                ...(pointsAwardedForWaiver != null
+                    ? { pointsAwarded: pointsAwardedForWaiver }
+                    : {}),
+                waiverAcknowledged: true,
+            });
+            await checked.refetch();
+            await waiverQuery.refetch();
+            setWaiverConfirmOpen(false);
+            toast({
+                title: 'Waiver verified — checked in!',
+                variant: 'success',
+            });
+        } catch (error) {
+            setWaiverConfirmOpen(false);
+            toast({
+                title:
+                    error instanceof Error ? error.message : 'Check-in failed',
+                variant: 'error',
+            });
+        }
     };
 
     useEffect(() => {
@@ -370,6 +447,30 @@ export default function CheckinTicket({
                                     </div>
                                 </div>
 
+                                {under19 && (
+                                    <>
+                                        <div className="h-px w-full border-t border-neutral-700/20" />
+                                        <div className="flex w-full items-center justify-between gap-3">
+                                            <div className="flex items-center gap-1.5 text-sm text-white/60">
+                                                <ShieldCheckIcon className="size-4" />
+                                                Under 19
+                                            </div>
+                                            <div
+                                                className={`flex items-center justify-center rounded-lg px-3 py-1 text-sm font-medium ${
+                                                    waiverStatus === 'verified'
+                                                        ? 'bg-success-950 text-success-300'
+                                                        : 'bg-caution-500/15 text-caution-500'
+                                                }`}
+                                            >
+                                                Waiver{' '}
+                                                {waiverStatus === 'verified'
+                                                    ? 'verified'
+                                                    : 'required'}
+                                            </div>
+                                        </div>
+                                    </>
+                                )}
+
                                 {needsPointsInput && !checkInStatus && (
                                     <>
                                         <div className="h-px w-full border-t border-neutral-700/20" />
@@ -438,21 +539,56 @@ export default function CheckinTicket({
                             </div>
 
                             <div className="mt-6 w-full">
-                                <CheckinButton
-                                    eventType={eventType}
-                                    isChallenge={isChallenge}
-                                    checkInStatus={checkInStatus}
-                                    toggleCheckInStatus={toggleCheckInStatus}
-                                    acceptanceCheckPending={
-                                        acceptanceCheckPending
-                                    }
-                                    acceptedForCheckIn={acceptedForCheckIn}
-                                    userName={
-                                        currentHacker.firstName +
-                                        ' ' +
-                                        currentHacker.lastName
-                                    }
-                                />
+                                {waiverConfirmOpen && !isChallenge ? (
+                                    <div className="border-caution-500/40 bg-caution-500/10 w-full rounded-lg border p-3">
+                                        <p className="text-sm font-medium text-white">
+                                            Has the signed SFSS waiver been
+                                            presented in person?
+                                        </p>
+                                        <p className="mt-1 text-xs text-white/60">
+                                            Confirming marks the waiver verified
+                                            and completes check-in.
+                                        </p>
+                                        <div className="mt-3 flex gap-2">
+                                            <button
+                                                type="button"
+                                                className="flex-1 rounded-lg border border-neutral-600/60 px-3 py-2 text-sm font-medium text-white"
+                                                onClick={() =>
+                                                    setWaiverConfirmOpen(false)
+                                                }
+                                            >
+                                                Cancel
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="bg-caution-500 flex-1 rounded-lg px-3 py-2 text-sm font-semibold text-neutral-900"
+                                                onClick={
+                                                    confirmWaiverAndCheckIn
+                                                }
+                                            >
+                                                Waiver presented
+                                            </button>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <CheckinButton
+                                        eventType={eventType}
+                                        isChallenge={isChallenge}
+                                        checkInStatus={checkInStatus}
+                                        toggleCheckInStatus={
+                                            toggleCheckInStatus
+                                        }
+                                        acceptanceCheckPending={
+                                            acceptanceCheckPending
+                                        }
+                                        acceptedForCheckIn={acceptedForCheckIn}
+                                        userName={
+                                            currentHacker.firstName +
+                                            ' ' +
+                                            currentHacker.lastName
+                                        }
+                                    />
+                                )}
                             </div>
                         </div>
                     </div>

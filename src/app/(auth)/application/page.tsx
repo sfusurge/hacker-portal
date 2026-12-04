@@ -1,15 +1,28 @@
+import { Suspense } from 'react';
 import { Button } from '@/components/ui/button';
 import dayjs from 'dayjs';
 
 import Image from 'next/image';
+import { connection } from 'next/server';
 import ApplicationPageComponent from '@/app/(auth)/application/ApplicationPage';
 import { getCachedActiveHackathon } from '@/server/getCachedActiveHackathon';
 
-export default async function ApplicationPage({
-    searchParams,
-}: {
+type ApplicationPageProps = {
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
-}) {
+};
+
+export default function ApplicationPage({
+    searchParams,
+}: ApplicationPageProps) {
+    return (
+        <Suspense fallback={null}>
+            <ApplicationPageContent searchParams={searchParams} />
+        </Suspense>
+    );
+}
+
+async function ApplicationPageContent({ searchParams }: ApplicationPageProps) {
+    await connection();
     const params = await searchParams;
 
     const hackathon = await getCachedActiveHackathon();

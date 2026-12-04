@@ -3,7 +3,8 @@
 import { useCallback } from 'react';
 import type { Row } from '@tanstack/react-table';
 import { trpc } from '@/trpc/client';
-import type { StatusEnum } from '@/db/schema/applications';
+import type { StatusEnum, WaiverStatusEnum } from '@/db/schema/applications';
+import { getEffectiveWaiverStatus } from '@/lib/applications/under19';
 import { getAcceptPendingStatusForEventLocation } from '@/lib/applicationAcceptStatus';
 import { isAcceptedStatus } from './statusCells';
 import type { Applicant } from './types';
@@ -61,6 +62,11 @@ export function useReviewApplicantMutations(hackathonId: number) {
                                                 flagged: updatedEntry.flagged,
                                                 hsFlagged:
                                                     updatedEntry.hsFlagged,
+                                                waiverStatus:
+                                                    getEffectiveWaiverStatus(
+                                                        updatedEntry.hsFlagged,
+                                                        updatedEntry.waiverStatus
+                                                    ),
                                             };
                                         }
                                     ),
@@ -80,11 +86,13 @@ export function useReviewApplicantMutations(hackathonId: number) {
                 status,
                 flagged,
                 hsFlagged,
+                waiverStatus,
             }: {
                 status?: StatusEnum;
                 pendingStatus?: StatusEnum;
                 flagged?: boolean;
                 hsFlagged?: boolean;
+                waiverStatus?: WaiverStatusEnum;
             }
         ) => {
             await batchUpdateApplicationStatus.mutateAsync({
@@ -94,6 +102,7 @@ export function useReviewApplicantMutations(hackathonId: number) {
                 status,
                 flagged,
                 hsFlagged,
+                waiverStatus,
             });
         },
         [batchUpdateApplicationStatus, hackathonId]
@@ -107,11 +116,13 @@ export function useReviewApplicantMutations(hackathonId: number) {
                 status,
                 flagged,
                 hsFlagged,
+                waiverStatus,
             }: {
                 status?: StatusEnum;
                 pendingStatus?: StatusEnum;
                 flagged?: boolean;
                 hsFlagged?: boolean;
+                waiverStatus?: WaiverStatusEnum;
             }
         ) => {
             const ids = rows.map((row) => row.original.id);
@@ -127,6 +138,7 @@ export function useReviewApplicantMutations(hackathonId: number) {
                 status,
                 flagged,
                 hsFlagged,
+                waiverStatus,
             });
         },
         [batchUpdateApplicationStatus, hackathonId]

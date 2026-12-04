@@ -1,6 +1,6 @@
 'use client';
 
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
 import { CheckBoxWithLabel } from '../checkbox/checkboxWithLabel';
 import style from './CheckBoxGroup.module.css';
 import { FormTextInput } from '../input/input';
@@ -38,6 +38,7 @@ export function CheckboxGroup({
     const selectedItems = new Set(initialSelected);
     const [usingOther, setUsingOther] = useState<boolean>(false);
     const inputRef = useRef<HTMLInputElement>(null);
+    const errorId = useId();
     const [errorMsg, setErrorMsg] = useState('');
 
     useEffect(() => {
@@ -87,6 +88,7 @@ export function CheckboxGroup({
 
     return (
         <fieldset
+            aria-describedby={errorId}
             style={
                 {
                     display: 'flex',
@@ -157,6 +159,9 @@ export function CheckboxGroup({
                     />
                 </CheckBoxWithLabel>
             )}
+            <p id={errorId} className={style.errorText} aria-live="polite">
+                {errorMsg}
+            </p>
         </fieldset>
     );
 }

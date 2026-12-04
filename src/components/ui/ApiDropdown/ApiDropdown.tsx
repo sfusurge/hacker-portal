@@ -16,6 +16,16 @@ export type ApiDropdownOption = {
     name: string;
 };
 
+function dedupeOptions(options: ApiDropdownOption[]): ApiDropdownOption[] {
+    const seen = new Set<string>();
+    return options.filter((option) => {
+        const key = option.value.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
+}
+
 type ApiDropdownProps = {
     apiUrl: string;
     initialData?: string;
@@ -25,6 +35,8 @@ type ApiDropdownProps = {
     placeholder?: string;
     debounceMs?: number;
     isInvalid?: boolean;
+    allowCustom?: boolean;
+    errorId?: string;
 };
 
 export function ApiDropdown({
@@ -35,6 +47,8 @@ export function ApiDropdown({
     placeholder = 'Select an option',
     debounceMs = 300,
     isInvalid = false,
+    allowCustom = false,
+    errorId,
 }: ApiDropdownProps) {
     const [options, setOptions] = useState<ApiDropdownOption[]>([]);
     const [isSearching, setIsSearching] = useState(false);
@@ -75,10 +89,14 @@ export function ApiDropdown({
                       }))
                     : [];
 
+                const uniqueOptions = dedupeOptions(fetchedOptions);
+
                 if (currentOffset === 0) {
-                    setOptions(fetchedOptions);
+                    setOptions(uniqueOptions);
                 } else {
-                    setOptions((prev) => [...prev, ...fetchedOptions]);
+                    setOptions((prev) =>
+                        dedupeOptions([...prev, ...uniqueOptions])
+                    );
                 }
                 const hasMoreData = fetchedOptions.length === 50;
                 setHasMore(hasMoreData);
@@ -195,6 +213,7 @@ export function ApiDropdown({
     const showEmpty = !isSearching && options.length === 0 && hasLoadedOnce;
 
     const showAddCustom =
+        allowCustom &&
         searchQuery.trim() &&
         !isSearching &&
         !options.some(
@@ -225,6 +244,7 @@ export function ApiDropdown({
             placeholder={placeholder}
             readOnly={readOnly}
             isInvalid={isInvalid}
+            errorId={errorId}
             hasValue={!!value}
             onClear={clearSelection}
             listRef={scrollRef}
@@ -233,7 +253,7 @@ export function ApiDropdown({
                 <ComboboxSearchInput
                     value={searchQuery}
                     onChange={setSearchQuery}
-                    onEnter={handleAddCustom}
+                    onEnter={allowCustom ? handleAddCustom : undefined}
                     autoFocus
                 />
             }

@@ -3,6 +3,7 @@ import {
     checkIns,
     getEventCheckInCountSchema,
     getUniqueHackersInRangeSchema,
+    getWaiverStateSchema,
     insertCheckInSchema,
     isCheckInSchema,
 } from '@/db/schema/checkIn';
@@ -26,6 +27,7 @@ import { isEligibleForHackathonTicketQr } from '@/lib/applicationAcceptStatus';
 import { ADMIN_ROLES_EXCLUDED_FROM_STATS } from '@/lib/auth/roles';
 import { assignHouseIfNeeded } from '@/server/houses/assignHouse';
 import { syncChallengesForEventCheckIn } from '@/server/challenges/linkedEvents';
+import { getEffectiveWaiverStatus } from '@/lib/applications/under19';
 
 export const checkInRouter = router({
     checkIn: adminProcedure
@@ -53,7 +55,11 @@ export const checkInRouter = router({
                     .where(eq(usersTable.id, input.userId))
                     .limit(1),
                 databaseClient
-                    .select({ currentStatus: applications.currentStatus })
+                    .select({
+                        currentStatus: applications.currentStatus,
+                        hsFlagged: applications.hsFlagged,
+                        waiverStatus: applications.waiverStatus,
+                    })
                     .from(applications)
                     .where(
                         and(
@@ -78,17 +84,52 @@ export const checkInRouter = router({
                 });
             }
 
-            // Event check-ins never award points — only challenges do.
-            await databaseClient
-                .insert(checkIns)
-                .values({
-                    eventId: input.eventId,
-                    userId: input.userId,
-                    pointsAwarded: 0,
-                })
-                .onConflictDoNothing({
-                    target: [checkIns.userId, checkIns.eventId],
+            // Under-19 hackers need an in-person, signed SFSS waiver on file
+            // before check-in can complete.
+            const under19 = application?.hsFlagged === true;
+            const waiverVerified = application?.waiverStatus === 'verified';
+            if (
+                under19 &&
+                !waiverVerified &&
+                input.waiverAcknowledged !== true
+            ) {
+                throw new TRPCError({
+                    code: 'PRECONDITION_FAILED',
+                    message: 'WAIVER_REQUIRED',
                 });
+            }
+
+            const markWaiverVerified =
+                under19 && !waiverVerified && input.waiverAcknowledged === true;
+
+            // Event check-ins never award points — only challenges do.
+            await databaseClient.transaction(async (tx) => {
+                if (markWaiverVerified) {
+                    await tx
+                        .update(applications)
+                        .set({ waiverStatus: 'verified' })
+                        .where(
+                            and(
+                                eq(
+                                    applications.hackathonId,
+                                    eventRow.hackathonId
+                                ),
+                                eq(applications.userId, input.userId)
+                            )
+                        );
+                }
+
+                await tx
+                    .insert(checkIns)
+                    .values({
+                        eventId: input.eventId,
+                        userId: input.userId,
+                        pointsAwarded: 0,
+                    })
+                    .onConflictDoNothing({
+                        target: [checkIns.userId, checkIns.eventId],
+                    });
+            });
 
             await syncChallengesForEventCheckIn(input.eventId, input.userId);
 
@@ -103,6 +144,32 @@ export const checkInRouter = router({
             }
 
             return true;
+        }),
+
+    getWaiverState: adminProcedure
+        .input(getWaiverStateSchema)
+        .query(async ({ input }) => {
+            const [application] = await databaseClient
+                .select({
+                    hsFlagged: applications.hsFlagged,
+                    waiverStatus: applications.waiverStatus,
+                })
+                .from(applications)
+                .where(
+                    and(
+                        eq(applications.hackathonId, input.hackathonId),
+                        eq(applications.userId, input.userId)
+                    )
+                )
+                .limit(1);
+
+            const under19 = application?.hsFlagged === true;
+            const waiverStatus = application?.waiverStatus ?? 'not_required';
+
+            return {
+                under19,
+                waiverStatus: getEffectiveWaiverStatus(under19, waiverStatus),
+            };
         }),
 
     isCheckedIn: adminProcedure

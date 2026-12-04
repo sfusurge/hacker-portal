@@ -33,6 +33,7 @@ import { IframeEmbed } from './IframeEmbed';
 import { Alert, AlertTitle, AlertDescription } from '../ui/alert';
 import { Button } from '../ui/button';
 import ReviewApplicationDialog from './ReviewApplicationDialog';
+import { isQuestionVisibleOnForm } from '@/lib/projects/submissionFormQuestions';
 
 export interface ReviewPageProps {
     submit: () => void | Promise<void>;
@@ -45,6 +46,15 @@ export const submitMessageAtom = atom({
     title: 'Confirm Submission',
     content: 'This form cannot be edited after submission.',
 });
+
+function getVisibleQuestions(
+    questions: InputFormQuestion[] | undefined
+): InputFormQuestion[] {
+    const siblings = questions ?? [];
+    return siblings.filter((question) =>
+        isQuestionVisibleOnForm(question, siblings)
+    );
+}
 
 /**
  * Review Page Gets a submit button if mobile mode.
@@ -157,12 +167,13 @@ export function ReviewPage({
 
             case 'inline': {
                 const inlineQuestion = question as QuestionInline;
+                const content = inlineQuestion.content ?? [];
 
-                if (!inlineQuestion.content?.length) return 'N/A';
+                if (!content.length) return 'N/A';
 
                 return (
                     <div className="grid grid-cols-2 gap-6">
-                        {inlineQuestion.content.map((child, i) => (
+                        {getVisibleQuestions(content).map((child, i) => (
                             <div key={i} className="min-w-0">
                                 <h3 className={style.title}>
                                     <div
@@ -292,30 +303,35 @@ export function ReviewPage({
                         </h2>
 
                         <div className="flex flex-col gap-6">
-                            {page.questions?.map((question, questionIndex) => {
-                                const resp = getQuestionResponse(question);
+                            {getVisibleQuestions(page.questions).map(
+                                (question, questionIndex) => {
+                                    const resp = getQuestionResponse(question);
 
-                                return (
-                                    <div key={questionIndex}>
-                                        <h3 className={style.title}>
+                                    return (
+                                        <div key={questionIndex}>
+                                            <h3 className={style.title}>
+                                                <div
+                                                    className={style.htmlHolder}
+                                                    style={{
+                                                        display: 'inline',
+                                                    }}
+                                                    dangerouslySetInnerHTML={{
+                                                        __html:
+                                                            question.title ??
+                                                            '',
+                                                    }}
+                                                />
+                                            </h3>
+
                                             <div
-                                                className={style.htmlHolder}
-                                                style={{ display: 'inline' }}
-                                                dangerouslySetInnerHTML={{
-                                                    __html:
-                                                        question.title ?? '',
-                                                }}
-                                            />
-                                        </h3>
-
-                                        <div
-                                            className={`${style.description} block`}
-                                        >
-                                            {resp}
+                                                className={`${style.description} block`}
+                                            >
+                                                {resp}
+                                            </div>
                                         </div>
-                                    </div>
-                                );
-                            })}
+                                    );
+                                }
+                            )}
                         </div>
                     </div>
                 ))

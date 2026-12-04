@@ -37,6 +37,12 @@ export const insertCheckInSchema = z.object({
     eventId: z.number().int(),
     userId: z.number().int(),
     pointsAwarded: z.number().int().optional(),
+    waiverAcknowledged: z.boolean().optional(),
+});
+
+export const getWaiverStateSchema = z.object({
+    hackathonId: z.number().int(),
+    userId: z.number().int(),
 });
 
 export const isCheckInSchema = z.object({

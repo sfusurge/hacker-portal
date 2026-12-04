@@ -2,14 +2,18 @@
     position: relative;
 }
 
-.field:has(> input:user-invalid)::after,
-form[data-validated] .field:has(> input:invalid)::after {
-    content: var(--errorMsg);
+.errorText {
+    display: none;
     color: var(--color-danger-400);
     font-size: 12px;
+    max-width: calc(100% - 2rem);
     line-height: 1rem;
+    padding-top: 4px;
+}
+
+.field:has(> input:user-invalid) .errorText,
+form[data-validated] .field:has(> input:invalid) .errorText {
     display: block;
-    margin-top: 0.5rem;
 }
 
 .field:has(> input:user-invalid) [data-validation-control],

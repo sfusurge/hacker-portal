@@ -5,9 +5,22 @@ import timezone from 'dayjs/plugin/timezone';
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
-export const PACIFIC_TIMEZONE = 'America/Los_Angeles';
+export const PACIFIC_TIMEZONE = 'America/Vancouver';
 
 const DATETIME_LOCAL_FORMAT = 'YYYY-MM-DDTHH:mm';
+
+/** Strings that already pin an instant ("...Z" or "...+/-hh:mm"). */
+const EXPLICIT_OFFSET = /(?:[zZ]|[+-]\d{2}:?\d{2})$/;
+
+/**
+ * Read any stored value as Pacific time. Timestamps and offset strings are real
+ */
+function toPacific(value: Date | string): dayjs.Dayjs {
+    if (typeof value === 'string' && !EXPLICIT_OFFSET.test(value.trim())) {
+        return dayjs.tz(value.trim(), PACIFIC_TIMEZONE);
+    }
+    return dayjs(value).tz(PACIFIC_TIMEZONE);
+}
 
 /** Convert a stored instant (UTC in the database) into the wall-clock string a datetime-local input shows, expressed in Pacific time. */
 export function utcToPacificInput(
@@ -62,9 +75,8 @@ export function formatPacificDate(
         return formatDateParts(value);
     }
 
-    const parsed = dayjs(value);
-    if (parsed.isValid()) {
-        const pacific = parsed.tz(PACIFIC_TIMEZONE);
+    const pacific = toPacific(value);
+    if (pacific.isValid()) {
         return withTime
             ? pacific.format('MMM D, YYYY, h:mm A')
             : pacific.format('MMM D, YYYY');

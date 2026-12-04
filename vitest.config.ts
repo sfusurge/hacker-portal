@@ -25,6 +25,7 @@ export default defineConfig({
                     dir: 'test/unit',
                     setupFiles: [
                         './test/setup/localDB.ts',
+                        './test/setup/nextCache.ts',
                         './test/setup/userData.ts',
                     ],
                 },
