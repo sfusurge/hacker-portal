@@ -1,11 +1,15 @@
-.checkboxgroupfield:has(> input[type='text']:user-invalid)::after,
-form[data-validated]
-    .checkboxgroupfield:has(> input[type='text']:invalid)::after {
-    content: var(--errorMsg);
-
-    display: block;
+.errorText {
+    display: none;
     color: var(--color-danger-400);
     font-size: 12px;
+    line-height: 1rem;
+}
+
+.checkboxgroupfield:has(> input[type='text']:user-invalid) .errorText,
+form[data-validated]
+    .checkboxgroupfield:has(> input[type='text']:invalid)
+    .errorText {
+    display: block;
 }
 
 .checkboxgroupfield:has(> input[type='text']:user-invalid) > label,

@@ -31,6 +31,7 @@ type StaticDropdownProps = {
     customPlaceHolder?: string;
     description?: string;
     allowMultiple?: boolean;
+    errorId?: string;
 };
 
 function normalizeInitialValues(
@@ -57,15 +58,20 @@ export function StaticDropdown({
     customPlaceHolder = 'Please Specify',
     description,
     allowMultiple = false,
+    errorId,
 }: StaticDropdownProps) {
     const [open, setOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [customValue, setCustomValue] = useState('');
     const [isOtherSelected, setIsOtherSelected] = useState(false);
+    const [multiCustomValue, setMultiCustomValue] = useState('');
+    const [isMultiOtherSelected, setIsMultiOtherSelected] = useState(false);
     const [selectedValues, setSelectedValues] = useState<string[]>(() =>
         normalizeInitialValues(initialData)
     );
     const isManualSwitchToOther = useRef(false);
+    const multiCustomIncluded = useRef('');
+    const multiCustomInputRef = useRef<HTMLInputElement | null>(null);
 
     const selectedValue = selectedValues[0] ?? '';
     const showSearch = staticChoices.length > 10;
@@ -82,6 +88,34 @@ export function StaticDropdown({
             return next;
         });
     }, [initialData]);
+
+    useEffect(() => {
+        if (allowMultiple && allowCustom && isMultiOtherSelected) {
+            multiCustomInputRef.current?.focus();
+        }
+    }, [allowMultiple, allowCustom, isMultiOtherSelected]);
+
+    const choiceValuesSignature = staticChoices
+        .map((choice) => choice.value)
+        .join('\u0000');
+
+    useEffect(() => {
+        if (!allowMultiple || !allowCustom) return;
+
+        const next = normalizeInitialValues(initialData);
+        const custom = next.find(
+            (value) => !staticChoices.some((choice) => choice.value === value)
+        );
+        const resolved = custom ?? '';
+
+        setMultiCustomValue(resolved);
+        if (resolved) {
+            setIsMultiOtherSelected(true);
+        } else if (next.length > 0) {
+            setIsMultiOtherSelected(false);
+        }
+        multiCustomIncluded.current = resolved;
+    }, [allowMultiple, allowCustom, initialData, choiceValuesSignature]);
 
     useEffect(() => {
         if (allowMultiple || !allowCustom) {
@@ -120,10 +154,21 @@ export function StaticDropdown({
         setIsOtherSelected(false);
 
         if (allowMultiple) {
-            const isSelected = selectedValues.includes(option.value);
+            const activeCustomValue = multiCustomIncluded.current;
+            const baseValues = isMultiOtherSelected
+                ? selectedValues.filter((value) => value !== activeCustomValue)
+                : selectedValues;
+
+            if (isMultiOtherSelected) {
+                setIsMultiOtherSelected(false);
+                setMultiCustomValue('');
+                multiCustomIncluded.current = '';
+            }
+
+            const isSelected = baseValues.includes(option.value);
             const next = isSelected
-                ? selectedValues.filter((value) => value !== option.value)
-                : [...selectedValues, option.value];
+                ? baseValues.filter((value) => value !== option.value)
+                : [...baseValues, option.value];
             setSelectedValues(next);
             emitChange(next);
             return;
@@ -176,12 +221,52 @@ export function StaticDropdown({
         setIsOtherSelected(true);
         setSelectedValues(customValue ? [customValue] : []);
         emitChange(customValue ? [customValue] : []);
-        // Keep the menu open so the nested "Please Specify" field stays visible
+    };
+
+    const toggleMultiOther = () => {
+        if (isMultiOtherSelected) {
+            setIsMultiOtherSelected(false);
+            setMultiCustomValue('');
+            const next = selectedValues.filter(
+                (value) => value !== multiCustomIncluded.current
+            );
+            multiCustomIncluded.current = '';
+            setSelectedValues(next);
+            emitChange(next);
+            return;
+        }
+
+        setIsMultiOtherSelected(true);
+        setMultiCustomValue('');
+        multiCustomIncluded.current = '';
+
+        if (selectedValues.length > 0) {
+            setSelectedValues([]);
+            emitChange([]);
+        }
+    };
+
+    const handleMultiCustomChange = (value: string) => {
+        setIsMultiOtherSelected(true);
+        setMultiCustomValue(value);
+
+        const trimmed = value.trim();
+        const next = selectedValues.filter(
+            (selected) => selected !== multiCustomIncluded.current
+        );
+        if (trimmed && !next.includes(trimmed)) next.push(trimmed);
+        multiCustomIncluded.current = trimmed;
+
+        setSelectedValues(next);
+        emitChange(next);
     };
 
     const clearSelection = () => {
         setIsOtherSelected(false);
         setCustomValue('');
+        setIsMultiOtherSelected(false);
+        setMultiCustomValue('');
+        multiCustomIncluded.current = '';
         setSelectedValues([]);
         emitChange([]);
     };
@@ -233,6 +318,7 @@ export function StaticDropdown({
             placeholder={placeholder}
             readOnly={readOnly}
             isInvalid={isInvalid}
+            errorId={errorId}
             hasValue={hasValue}
             onClear={clearSelection}
             header={
@@ -303,6 +389,53 @@ export function StaticDropdown({
                             Add &quot;{searchQuery.trim()}&quot;
                         </span>
                     </button>
+                )}
+
+                {allowCustom && allowMultiple && (
+                    <div
+                        className={cn(
+                            'flex flex-col gap-0.5 rounded-lg p-3',
+                            isMultiOtherSelected &&
+                                'bg-[var(--background-brand-focus)]'
+                        )}
+                    >
+                        <div className="relative flex items-center gap-3">
+                            <input
+                                type="checkbox"
+                                checked={isMultiOtherSelected}
+                                onChange={toggleMultiOther}
+                                className={comboboxNativeControlClass}
+                            />
+                            <ComboboxCheckboxIndicator
+                                checked={isMultiOtherSelected}
+                            />
+                            <span className="max-w-full min-w-0 flex-1 text-base font-normal text-white">
+                                Other (please specify)
+                            </span>
+                        </div>
+                        {isMultiOtherSelected && (
+                            <div
+                                className="relative z-20 flex h-8 w-full flex-col justify-center pl-8"
+                                onPointerDown={(e) => e.stopPropagation()}
+                            >
+                                <FormTextInput
+                                    ref={multiCustomInputRef}
+                                    type="text"
+                                    lazy
+                                    timeOut={500}
+                                    onLazyChange={handleMultiCustomChange}
+                                    defaultValue={multiCustomValue}
+                                    placeholder={customPlaceHolder}
+                                    style={{ width: '100%' }}
+                                    hideBackground
+                                    onFocus={() =>
+                                        setIsMultiOtherSelected(true)
+                                    }
+                                    className="h-8 overflow-hidden pt-0 pb-0 text-sm transition-all duration-300 ease-out placeholder:!text-[var(--text-secondary)]"
+                                />
+                            </div>
+                        )}
+                    </div>
                 )}
 
                 {allowCustom && !allowMultiple && (
