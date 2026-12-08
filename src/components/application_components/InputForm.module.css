@@ -62,6 +62,7 @@
     gap: 0.5rem;
     width: fit-content;
     width: 480px;
+    max-width: 100%;
 }
 
 .submissionForm .ver {
@@ -91,6 +92,7 @@
 .formContainer {
     position: relative;
     flex: 1;
+    min-width: 0;
 }
 
 /* ==== page buttons */
