@@ -320,8 +320,7 @@ export default function SideBar({
             now,
             hackathon.projectGalleryOpen?.toDate() ?? null,
             hackathon.submissionDeadline?.toDate() ?? null,
-            initialData?.userRole,
-            hackathon.submissionOpen?.toDate() ?? null
+            initialData?.userRole
         );
 
     const { data: currentApplication } =

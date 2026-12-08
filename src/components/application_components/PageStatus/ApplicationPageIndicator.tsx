@@ -4,8 +4,6 @@ import { useFormPageNavigation } from '../hooks/useFormPageNavigation';
 import {
     ArrowLeftIcon,
     ArrowRightIcon,
-    CheckCircleIcon,
-    ExclamationCircleIcon,
     ChevronUpIcon,
     CheckIcon,
 } from '@heroicons/react/24/solid';
@@ -14,7 +12,7 @@ import {
     ArrowUpCircleIcon,
 } from '@heroicons/react/24/outline';
 
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SkewmorphicButton } from '@/components/ui/SkewmorphicButton/SkewmorphicButton';
 import { cn } from '@/lib/utils';
 
@@ -29,39 +27,120 @@ export interface PageFormState {
     error: boolean;
 }
 
-function IconHolder({ children }: { children: ReactNode }) {
-    return <div className={style.iconHolder}>{children}</div>;
+type MarkerStatus = 'completed' | 'started' | 'not started' | 'error';
+
+function getMarkerStatus(pageState: PageFormState): MarkerStatus {
+    return pageState.error ? 'error' : pageState.state;
 }
 
-function getPageStatus(pageState: PageFormState) {
-    if (pageState.error) {
-        return (
-            <IconHolder>
-                <ExclamationCircleIcon color="red" />
-            </IconHolder>
-        );
-    }
+/** Spoken state for the desktop ladder, whose markers are aria-hidden. */
+function getStepStatusLabel(pageState: PageFormState) {
+    if (pageState.error) return 'has errors';
 
     switch (pageState.state) {
         case 'completed':
-            return (
-                <IconHolder>
-                    <CheckCircleIcon color="var(--brand-500)" />
-                </IconHolder>
-            );
+            return 'completed';
+        case 'started':
+            return 'in progress';
+        default:
+            return 'not started';
+    }
+}
+
+function CheckMarker() {
+    return (
+        <svg
+            className={style.checkMarker}
+            viewBox="0 0 28 28"
+            aria-hidden="true"
+        >
+            <circle className={style.checkCircle} cx="14" cy="14" r="14" />
+            <path
+                className={style.checkPath}
+                d="M8.2 14.6l4 4.1 7.7-8.2"
+                pathLength={1}
+            />
+        </svg>
+    );
+}
+
+function ErrorMarker() {
+    return (
+        <svg
+            className={style.errorMarker}
+            viewBox="0 0 28 28"
+            aria-hidden="true"
+        >
+            <circle cx="14" cy="14" r="14" fill="#ef4444" />
+            <path
+                d="M14 7.6v8.2"
+                stroke="white"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+            />
+            <circle cx="14" cy="20.4" r="1.5" fill="white" />
+        </svg>
+    );
+}
+
+function MarkerGlyph({ status }: { status: MarkerStatus }) {
+    switch (status) {
+        case 'completed':
+            return <CheckMarker />;
+        case 'error':
+            return <ErrorMarker />;
         case 'not started':
-            return <div className={style.circle}></div>;
+            return <span className={style.emptyCircle} />;
         case 'started':
             return (
                 <EllipsisHorizontalCircleIcon
                     color="white"
-                    style={{ minWidth: '28px', width: '28px' }}
+                    className={style.startedIcon}
                 />
             );
-
-        default:
-            throw 'unexpected page status';
     }
+}
+
+function StepMarker({ pageState }: { pageState: PageFormState }) {
+    const status = getMarkerStatus(pageState);
+    const [visibleStatus, setVisibleStatus] = useState<MarkerStatus>(status);
+    const [outgoingStatus, setOutgoingStatus] = useState<MarkerStatus | null>(
+        null
+    );
+
+    useEffect(() => {
+        if (status === visibleStatus) return;
+        setOutgoingStatus(visibleStatus);
+        setVisibleStatus(status);
+    }, [status, visibleStatus]);
+
+    useEffect(() => {
+        if (outgoingStatus === null) return;
+        const timeout = window.setTimeout(() => setOutgoingStatus(null), 320);
+        return () => window.clearTimeout(timeout);
+    }, [outgoingStatus]);
+
+    const isEntering = outgoingStatus !== null;
+
+    return (
+        <span className={style.markerSlot} aria-hidden="true">
+            {outgoingStatus && (
+                <span className={cn(style.marker, style.markerLeaving)}>
+                    <MarkerGlyph status={outgoingStatus} />
+                </span>
+            )}
+            <span
+                key={visibleStatus}
+                className={cn(style.marker, {
+                    [style.markerEntering]: isEntering,
+                    [style.markerEnteringCheck]:
+                        isEntering && visibleStatus === 'completed',
+                })}
+            >
+                <MarkerGlyph status={visibleStatus} />
+            </span>
+        </span>
+    );
 }
 
 function getMobilePageStatus(pageState: PageFormState, isCurrent: boolean) {
@@ -136,24 +215,28 @@ export function DesktopPageIndicator({
     });
 
     return (
-        <div className={style.pageStatusContainer}>
+        <nav className={style.pageStatusContainer} aria-label="Pages">
             {pageStates.map((item, stepIndex) => {
                 const isCurrent = stepIndex === index;
+                const title = item.title || `Step ${stepIndex + 1}`;
+                const statusLabel = getStepStatusLabel(item);
 
                 return (
                     <div key={stepIndex}>
                         <button
                             key={stepIndex}
+                            type="button"
+                            aria-current={isCurrent ? 'step' : undefined}
                             onClick={() => {
                                 setIndex(stepIndex);
                             }}
                             className={cn(
                                 style.pageStatusItem,
-                                'flex items-start text-left'
+                                'flex items-center text-left'
                             )}
                         >
-                            <span className="mr-2 flex-shrink-0">
-                                {getPageStatus(item)}
+                            <span className="flex-shrink-0">
+                                <StepMarker pageState={item} />
                             </span>
                             <span
                                 className={cn(
@@ -161,7 +244,11 @@ export function DesktopPageIndicator({
                                     isCurrent && style.pageStatusItemCurrent
                                 )}
                             >
-                                {item.title}
+                                {title}
+                                <span className="sr-only">
+                                    {' '}
+                                    ({statusLabel})
+                                </span>
                             </span>
                         </button>
 
@@ -172,29 +259,31 @@ export function DesktopPageIndicator({
                 );
             })}
             <button
+                type="button"
+                aria-current={index === pageStates.length ? 'step' : undefined}
                 onClick={tryReview}
-                className={cn(style.pageStatusItem, 'flex items-start')}
+                className={cn(style.pageStatusItem, 'flex items-center')}
             >
-                <span className="mr-2 flex-shrink-0">
+                <span className="flex-shrink-0">
                     <ArrowUpCircleIcon
                         style={{
-                            minWidth: '28px',
-                            width: '28px',
-                            height: '28px',
+                            minWidth: '16px',
+                            width: '16px',
+                            height: '16px',
                         }}
                     />
                 </span>
                 <span
                     className={cn(
-                        'flex-grow',
+                        'flex-grow whitespace-nowrap',
                         index === pageStates.length &&
                             style.pageStatusItemCurrent
                     )}
                 >
-                    Review
+                    Review &amp; Submit
                 </span>
             </button>
-        </div>
+        </nav>
     );
 }
 
@@ -222,7 +311,7 @@ export function MobileHorizontalStepper({
 
     const steps: PageFormState[] = [
         ...pageStates,
-        { title: 'Review', state: 'not started', error: false },
+        { title: 'Review & Submit', state: 'not started', error: false },
     ];
 
     function handleStepClick(stepIndex: number) {
@@ -244,7 +333,7 @@ export function MobileHorizontalStepper({
                     const title =
                         item.title ||
                         (stepIndex === pageStates.length
-                            ? 'Review'
+                            ? 'Review & Submit'
                             : `Step ${stepIndex + 1}`);
 
                     return (
@@ -401,7 +490,7 @@ export function MobilePageIndicator({
                             }}
                         >
                             <span className="mr-2 flex-shrink-0">
-                                {getPageStatus(item)}
+                                <StepMarker pageState={item} />
                             </span>
                             <span className="flex-grow">
                                 {getPageTitle(_index)}
@@ -410,6 +499,7 @@ export function MobilePageIndicator({
                     ))}
 
                     <button
+                        type="button"
                         className={cn(
                             {
                                 [style.pageButton]: true,
@@ -422,9 +512,9 @@ export function MobilePageIndicator({
                         }}
                     >
                         <span className="mr-2 flex-shrink-0">
-                            <div style={{ width: '28px', height: '28px' }} />
+                            <div style={{ width: '16px', height: '16px' }} />
                         </span>
-                        <span className="flex-grow">
+                        <span className="flex-grow whitespace-nowrap">
                             {pageStates.length + 1}.{' '}
                             {getPageTitle(pageStates.length)}
                         </span>

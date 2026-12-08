@@ -113,6 +113,10 @@ export function useReviewTableColumns({
                                 : 'Set flag';
                     const nextWaiverStatus =
                         waiverStatus === 'verified' ? 'verified' : 'required';
+                    const clearedWaiverStatus =
+                        waiverStatus === 'verified'
+                            ? 'verified'
+                            : 'not_required';
 
                     return (
                         <DropdownMenu>
@@ -149,7 +153,7 @@ export function useReviewTableColumns({
                                         void updateApplicantById(
                                             row.original.id,
                                             {
-                                                flagged: true,
+                                                flagged: !flagged,
                                             }
                                         );
                                     }}
@@ -163,8 +167,10 @@ export function useReviewTableColumns({
                                         void updateApplicantById(
                                             row.original.id,
                                             {
-                                                hsFlagged: true,
-                                                waiverStatus: nextWaiverStatus,
+                                                hsFlagged: !hsFlagged,
+                                                waiverStatus: hsFlagged
+                                                    ? clearedWaiverStatus
+                                                    : nextWaiverStatus,
                                             }
                                         );
                                     }}
@@ -175,12 +181,15 @@ export function useReviewTableColumns({
                                 <DropdownMenuItem
                                     className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-white focus:bg-neutral-800 focus:text-white"
                                     onSelect={() => {
+                                        const bothSet = flagged && hsFlagged;
                                         void updateApplicantById(
                                             row.original.id,
                                             {
-                                                flagged: true,
-                                                hsFlagged: true,
-                                                waiverStatus: nextWaiverStatus,
+                                                flagged: !bothSet,
+                                                hsFlagged: !bothSet,
+                                                waiverStatus: bothSet
+                                                    ? clearedWaiverStatus
+                                                    : nextWaiverStatus,
                                             }
                                         );
                                     }}
@@ -198,6 +207,8 @@ export function useReviewTableColumns({
                                                 {
                                                     flagged: false,
                                                     hsFlagged: false,
+                                                    waiverStatus:
+                                                        clearedWaiverStatus,
                                                 }
                                             );
                                         }}

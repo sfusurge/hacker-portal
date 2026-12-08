@@ -16,12 +16,6 @@
     }
 }
 
-.mainTitle {
-    line-height: normal;
-    font-size: 29px;
-    font-weight: 600;
-}
-
 .appFormWrapper {
     /* used to crop scrol bar */
     display: flex;
@@ -41,8 +35,6 @@
 
     width: 100%;
     max-height: 100%;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-neutral-secondary) transparent;
 
     overflow-y: auto;
 }
@@ -90,10 +82,10 @@
 /* ==== page ====*/
 
 .page {
-    padding: 24px;
+    padding: 40px;
     display: flex;
     flex-direction: column;
-    gap: 30px;
+    gap: 32px;
 }
 
 .formContainer {
@@ -142,12 +134,6 @@
 
 .mobileStepLabel {
     display: none;
-}
-
-@media only screen and (min-width: 768px) {
-    .page {
-        padding-bottom: 24px;
-    }
 }
 
 /* mobile */
@@ -205,6 +191,7 @@
 
     .mobileStepLabel {
         display: block;
+        padding-inline: 0;
         color: var(--text-brand-primary);
         font-size: 14px;
         font-weight: 600;
@@ -217,16 +204,15 @@
     }
 
     .page {
-        padding: 0;
-        padding-bottom: 1rem;
-        gap: 25px;
+        padding: 24px 0;
+        gap: 24px;
     }
 
     .pageButtons {
         flex-wrap: wrap;
         gap: 0.75rem;
         margin-top: 0;
-        padding: 0 26px 24px;
+        padding: 0 0 24px;
     }
 
     .pageButtons > span {

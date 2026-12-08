@@ -168,7 +168,7 @@ export default function MobileTopNav({
                 <div
                     data-mobile-top-nav
                     className={clsx(
-                        'fixed inset-x-0 top-0 z-100 h-20 w-full min-w-0 border-b border-b-neutral-600/30 bg-neutral-900/60 px-4 py-5 backdrop-blur-xl md:hidden',
+                        'fixed inset-x-0 top-0 z-100 h-20 w-full min-w-0 border-b border-b-neutral-600/30 bg-neutral-900/60 px-4 py-[18px] backdrop-blur-xl md:hidden',
                         className
                     )}
                 >
@@ -190,7 +190,7 @@ export default function MobileTopNav({
                                 }}
                             />
                             <span
-                                className="pt-2 text-base font-medium text-white"
+                                className="text-base font-medium text-white"
                                 onClick={(e) => {
                                     e.preventDefault();
                                     setShowMobileSidebar((prev) => !prev);

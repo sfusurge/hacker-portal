@@ -161,6 +161,57 @@ export function FileUpload({
         };
     }, []);
 
+    // Saved draft can load after mount. Keep stored URLs in sync so a
+    // previously uploaded file still shows, and drop files removed elsewhere.
+    const uploadedFilesRef = useRef(uploadedFiles);
+    uploadedFilesRef.current = uploadedFiles;
+
+    useEffect(() => {
+        const stored = existingFiles ?? [];
+        if (stored.length === 0) return;
+        const storedSet = new Set(stored);
+
+        // Restored files are not a fresh upload; hide the success message.
+        if (
+            activeUploadsRef.current.size === 0 &&
+            Object.keys(uploadedFilesRef.current).length === 0
+        ) {
+            setShowSuccessMessage(false);
+        }
+
+        setUploadedFiles((prev) => {
+            let changed = false;
+            const next = { ...prev };
+            const shownUrls = new Set(
+                Object.values(next)
+                    .map((item) => item.url)
+                    .filter((url): url is string => Boolean(url))
+            );
+
+            for (const url of stored) {
+                if (shownUrls.has(url)) continue;
+                next[url] = {
+                    filename: filenameFromUrl(url),
+                    progress: 100,
+                    file: undefined,
+                    url,
+                    status: 'uploaded',
+                };
+                shownUrls.add(url);
+                changed = true;
+            }
+
+            for (const [key, item] of Object.entries(next)) {
+                if (item.url && !storedSet.has(item.url)) {
+                    delete next[key];
+                    changed = true;
+                }
+            }
+
+            return changed ? next : prev;
+        });
+    }, [existingFiles]);
+
     useEffect(() => {
         if (isImmediateUpload) return;
 

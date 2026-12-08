@@ -326,10 +326,6 @@ export function InputForm({
                                 pageAtom={pageAtom}
                                 pageStateAtom={pageStateAtoms[index]}
                                 hidden={index !== currentPageIndex}
-                                hideAlert={
-                                    applicationType === 'application' &&
-                                    isMobile
-                                }
                             />
                         ))}
                     </div>
@@ -363,13 +359,11 @@ function Page({
     pageAtom,
     hidden,
     pageStateAtom,
-    hideAlert,
 }: {
     pageIndex: number;
     pageAtom: PrimitiveAtom<InputFormPageData>;
     hidden: boolean;
     pageStateAtom: PrimitiveAtom<PageFormState>;
-    hideAlert?: boolean;
 }) {
     const [page, setPage] = useAtom(pageAtom);
 
@@ -437,25 +431,19 @@ function Page({
     return (
         <form
             ref={formRef}
-            className={cn(style.page, 'md:pb-0')}
+            className={style.page}
             style={hidden ? { display: 'none' } : {}}
             noValidate
             data-validated={shouldShowErrors || undefined}
         >
-            <div className="flex flex-col gap-4">
-                {page.title && (
-                    <h2 className={style.mainTitle}>{page.title}</h2>
-                )}
-                {page.description && (
-                    <p
-                        className={`${style.mainDescription} ${style.description}`}
-                    >
-                        {page.description}
-                    </p>
-                )}
-            </div>
-            {page.alert && !hideAlert && (
-                <Alert variant={'info'} className="-mt-4 max-w-[480px]">
+            {page.title && <h2 className="sr-only">{page.title}</h2>}
+            {page.description && (
+                <p className={`${style.mainDescription} ${style.description}`}>
+                    {page.description}
+                </p>
+            )}
+            {page.alert && (
+                <Alert variant={'info'} className="max-w-[480px]">
                     <AlertTitle>{page.alert.title}</AlertTitle>
                     <AlertDescription>
                         {page.alert.description}
@@ -710,47 +698,30 @@ function Question({
                 ? { 'data-question-id': question.questionId }
                 : {})}
         >
-            {question.type === 'api-dropdown' && (
-                <div
-                    className={cn(
-                        'grid transition-[grid-template-rows] duration-300 ease-out',
-                        showNonCanadaWarning
-                            ? 'grid-rows-[1fr]'
-                            : 'grid-rows-[0fr]'
-                    )}
-                    aria-hidden={!showNonCanadaWarning}
-                >
-                    <div className="min-h-0 overflow-hidden">
-                        <Alert variant="warning" className="mb-4 max-w-[480px]">
-                            <AlertTitle>
-                                This event requires in-person attendance
-                            </AlertTitle>
-                            <AlertDescription>
-                                {hackathon?.hackathonName} is an in-person event
-                                and requires attendance at SFU Burnaby. For
-                                questions about travel reimbursements, please{' '}
-                                {faqHref ? (
-                                    <a
-                                        className="underline"
-                                        href={faqHref}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        tabIndex={
-                                            showNonCanadaWarning
-                                                ? undefined
-                                                : -1
-                                        }
-                                    >
-                                        Read our FAQ
-                                    </a>
-                                ) : (
-                                    'read our FAQ'
-                                )}
-                                .
-                            </AlertDescription>
-                        </Alert>
-                    </div>
-                </div>
+            {question.type === 'api-dropdown' && showNonCanadaWarning && (
+                <Alert variant="warning" className="mb-4 max-w-[480px]">
+                    <AlertTitle>
+                        This event requires in-person attendance
+                    </AlertTitle>
+                    <AlertDescription>
+                        {hackathon?.hackathonName} is an in-person event and
+                        requires attendance at SFU Burnaby. For questions about
+                        travel reimbursements, please{' '}
+                        {faqHref ? (
+                            <a
+                                className="underline"
+                                href={faqHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                Read our FAQ
+                            </a>
+                        ) : (
+                            'read our FAQ'
+                        )}
+                        .
+                    </AlertDescription>
+                </Alert>
             )}
             {question.type === 'multiple-choice' && (
                 <ChoiceConditionalAlert

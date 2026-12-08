@@ -102,7 +102,7 @@ export default function ProjectsClient({
     const galleryOpensAt =
         hackathon.projectGalleryOpen?.isValid() === true
             ? hackathon.projectGalleryOpen
-            : hackathon.submissionDeadline;
+            : null;
 
     const galleryOpen =
         isPublicView ||
@@ -110,8 +110,7 @@ export default function ProjectsClient({
             Date.now(),
             hackathon.projectGalleryOpen?.toDate() ?? null,
             hackathon.submissionDeadline?.toDate() ?? null,
-            user?.userRole,
-            hackathon.submissionOpen?.toDate() ?? null
+            user?.userRole
         );
 
     if (!galleryOpen) {

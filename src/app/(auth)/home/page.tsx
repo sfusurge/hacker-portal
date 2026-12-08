@@ -9,6 +9,7 @@ import HackathonCard from '@/components/home/HackathonCard';
 import { PageHeader } from '@/components/PageHeader';
 import { isEligibleForHackathonTicketQr } from '@/lib/applicationAcceptStatus';
 import { hasAdminAccess } from '@/lib/auth/roles';
+import { connection } from 'next/server';
 import { Suspense } from 'react';
 export default function Home() {
     return (
@@ -19,6 +20,7 @@ export default function Home() {
 }
 
 async function HomeContent() {
+    await connection();
     const data = await getCachedUserData();
 
     // todo/temp: improve redirect for judge

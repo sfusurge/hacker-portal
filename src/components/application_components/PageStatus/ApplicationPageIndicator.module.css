@@ -24,43 +24,136 @@
     display: flex;
     align-items: center;
     gap: 12px;
+    min-height: 56px;
+    min-height: calc(2lh + 0.5rem);
     padding: 0.25rem;
+    color: var(--text-secondary);
+    font-weight: 500;
 }
 
 .pageStatusItemCurrent {
+    color: var(--text-regular);
     font-weight: 600;
 }
 
-.circle {
-    border-radius: 50%;
-    border: 2px solid var(--border-neutral-secondary);
-    width: 24px;
-    height: 24px;
-    margin: 2px;
-}
-
-.iconHolder {
+.markerSlot {
     position: relative;
-    min-width: 28px;
-    width: 28px;
+    display: block;
+    width: 16px;
     height: 28px;
+    flex: 0 0 16px;
 }
 
-.iconHolder::before {
-    content: '';
+.marker {
     position: absolute;
-    width: 50%;
-    height: 50%;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    background-color: white;
-    z-index: 0;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: center;
+    will-change: opacity, transform;
 }
 
-.iconHolder > svg {
-    z-index: 1;
-    position: relative;
+.markerEntering {
+    animation: markerIn 180ms ease-out both;
+}
+
+.markerEnteringCheck {
+    animation: markerCheckIn 220ms cubic-bezier(0.2, 0.9, 0.3, 1.25) 40ms both;
+}
+
+.markerLeaving {
+    animation: markerOut 100ms ease-in both;
+    pointer-events: none;
+}
+
+.emptyCircle {
+    width: 16px;
+    height: 16px;
+    box-sizing: border-box;
+    border: 2px solid var(--border-neutral-secondary);
+    border-radius: 50%;
+}
+
+.startedIcon {
+    width: 16px;
+    min-width: 16px;
+    height: 16px;
+}
+
+.checkMarker {
+    display: block;
+    width: 16px;
+    height: 16px;
+}
+
+.errorMarker {
+    display: block;
+    width: 16px;
+    height: 16px;
+}
+
+.checkCircle {
+    fill: var(--outline-brand-primary);
+}
+
+.checkPath {
+    fill: none;
+    stroke: white;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+}
+
+.markerEnteringCheck .checkPath {
+    animation: drawCheck 240ms ease-out 60ms both;
+}
+
+@keyframes markerOut {
+    to {
+        opacity: 0;
+        transform: scale(0.85);
+    }
+}
+
+@keyframes markerIn {
+    from {
+        opacity: 0;
+        transform: scale(0.85);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes markerCheckIn {
+    from {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+
+    70% {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes drawCheck {
+    from {
+        stroke-dashoffset: 1;
+    }
+
+    to {
+        stroke-dashoffset: 0;
+    }
 }
 
 .ladderBar {
@@ -69,7 +162,7 @@
     width: 2px;
     overflow: hidden;
     border-radius: 2px;
-    margin-left: 17px;
+    margin-left: 11px;
     background-color: var(--border-neutral-secondary);
 }
 
@@ -84,6 +177,7 @@
 
 .ladderBar.done::after {
     height: 100%;
+    transition-delay: 180ms;
 }
 
 /* ==== Mobile ==== */
@@ -219,7 +313,7 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     font-size: 11px;
-    font-weight: 400;
+    font-weight: 500;
     line-height: 1.25;
     text-wrap: balance;
 }
@@ -343,6 +437,7 @@ Use pseudo element to avoid backdrop-filter "root"
     transition: background-color 400ms ease-out;
     width: 100%;
     text-align: start;
+    color: var(--text-secondary);
 
     display: flex;
     gap: 0.5rem;
@@ -351,10 +446,16 @@ Use pseudo element to avoid backdrop-filter "root"
 
 .pageButton.focus {
     background-color: var(--background-brand-secondary);
+    color: var(--text-regular);
+    font-weight: 600;
 }
 
-.pageButton:hover {
-    background-color: var(--brand-500);
+/* Touch devices latch :hover after a tap until something else is tapped, which
+   made the last-tapped row look permanently selected. Only tint on real pointers. */
+@media (hover: hover) and (pointer: fine) {
+    .pageButton:hover {
+        background-color: var(--brand-500);
+    }
 }
 
 @media only screen and (max-width: 767.5px) {
@@ -376,5 +477,32 @@ Use pseudo element to avoid backdrop-filter "root"
 
     .mobileHorizontalSteps {
         padding: 0 28px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .markerEntering,
+    .markerEnteringCheck,
+    .markerEnteringCheck .checkPath {
+        animation: none !important;
+    }
+
+    .markerEntering,
+    .markerEnteringCheck {
+        opacity: 1;
+        transform: none;
+    }
+
+    .markerLeaving {
+        display: none;
+    }
+
+    .ladderBar::after,
+    .mobileHorizontalConnector::after {
+        transition: none;
+    }
+
+    .ladderBar.done::after {
+        transition-delay: 0ms;
     }
 }
