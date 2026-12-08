@@ -33,7 +33,7 @@ interface NavLinkProps {
 }
 
 export const navLinkVariants = cva(
-    'group flex items-center rounded-lg transition-colors pt-2 md:pt-0',
+    'group flex items-center rounded-lg transition-colors',
     {
         variants: {
             variant: {
@@ -181,7 +181,8 @@ export function NavLink({
                         side="right"
                         align="center"
                         sideOffset={24}
-                        className="z-[2000] w-48 border border-neutral-600/30"
+                        collisionPadding={8}
+                        className="z-[2000] w-56 border border-neutral-600/30"
                     >
                         {dropdownItems.map((item) => (
                             <NavLink
