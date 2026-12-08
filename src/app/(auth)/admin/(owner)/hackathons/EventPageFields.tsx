@@ -31,6 +31,7 @@ export const EMPTY_EVENT_PAGE: EventPagePayloadInput = {
     mobileBannerSrc: '',
     websiteLabel: '',
     websiteHref: '',
+    faqHref: '',
     recapHref: '',
     hackerPackageHref: '',
     projectsHref: '',
@@ -57,6 +58,7 @@ export function toEventPageForm(
         mobileBannerSrc: g('mobileBannerSrc'),
         websiteLabel: g('websiteLabel'),
         websiteHref: g('websiteHref'),
+        faqHref: g('faqHref'),
         recapHref: g('recapHref'),
         hackerPackageHref: g('hackerPackageHref'),
         projectsHref: g('projectsHref'),
@@ -256,6 +258,12 @@ export function EventPageFields({
                             />
                         </div>
                         <Text
+                            label="FAQ URL"
+                            value={values.faqHref}
+                            onChange={(v) => set('faqHref', v)}
+                            placeholder="https://journeyhacks.sfusurge.com/#faq"
+                        />
+                        <Text
                             label="Recap URL"
                             value={values.recapHref}
                             onChange={(v) => set('recapHref', v)}
@@ -347,6 +355,7 @@ export function EventPageFields({
                                         label={values.websiteLabel || 'Website'}
                                     />
                                 )}
+                                {values.faqHref && <PreviewChip label="FAQ" />}
                                 {values.recapHref && (
                                     <PreviewChip label="Recap" />
                                 )}

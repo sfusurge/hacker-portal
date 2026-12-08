@@ -1,4 +1,5 @@
 import type { InputFormPageData } from '@/components/application_components/types';
+import type { WaiverStatusEnum } from '@/db/schema/applications';
 import type { ApplicationWithTeamInfo } from '@/server/routers/applicationsRouter';
 import { atom } from 'jotai';
 
@@ -15,6 +16,7 @@ export type Applicant = {
     pendingStatus: string;
     flagged: boolean;
     hsFlagged: boolean;
+    waiverStatus: WaiverStatusEnum;
     applicationDate: Date;
     lastEmailSent: string;
     response: Record<string, unknown>;
@@ -25,9 +27,6 @@ export type Applicant = {
         checkInTime: Date | null;
     }[];
 };
-
-/** Flagged-tab filter: both by default, or one subtype. */
-export type FlaggedFilter = 'both' | 'regular' | 'highschooler';
 
 export type ReviewApplicationsTableProps = {
     data: Applicant[];

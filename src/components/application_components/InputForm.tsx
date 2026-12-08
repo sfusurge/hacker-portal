@@ -45,6 +45,8 @@ import {
     useState,
 } from 'react';
 import { Label } from '@/components/ui/label/label';
+import { resolveEventFaqHref } from '@/components/home/eventPageConfig';
+import { showsNonCanadaWarning } from './nonCanadaWarning';
 import {
     computePageErrorState,
     submittedAtom,
@@ -73,7 +75,7 @@ import { HomeIcon } from '@heroicons/react/24/outline';
 import { useRouter } from 'next/navigation';
 import { SkewmorphicButton } from '@/components/ui/SkewmorphicButton/SkewmorphicButton';
 import { cn } from '@/lib/utils';
-import useMediaQuery from 'beautiful-react-hooks/useMediaQuery';
+import useMediaQuery from '@/hooks/useMediaQuery';
 import { FileUploadInput } from '@/components/application_components/InputFormComponents/FileUploadInput';
 import { RichTextInput } from '@/components/application_components/InputFormComponents/RichTextInput';
 import { MarkdownInput } from '@/components/application_components/InputFormComponents/MarkdownInput';
@@ -83,8 +85,10 @@ import { InlineInput } from '@/components/application_components/InputFormCompon
 import { DateInput } from '@/components/application_components/InputFormComponents/DateInput';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import ReviewApplicationDialog from './ReviewApplicationDialog';
-import { isSubmissionQuestionDisabled } from '@/lib/projects/submissionFormQuestions';
-import { questionValueMatches } from '@/lib/applications/questionValueMatches';
+import {
+    isQuestionVisibleOnForm,
+    isSubmissionQuestionDisabled,
+} from '@/lib/projects/submissionFormQuestions';
 import { hackathonAtom } from '@/app/(auth)/ClientContext';
 import { MobileTopNav } from './MobileTopHeader';
 
@@ -322,10 +326,6 @@ export function InputForm({
                                 pageAtom={pageAtom}
                                 pageStateAtom={pageStateAtoms[index]}
                                 hidden={index !== currentPageIndex}
-                                hideAlert={
-                                    applicationType === 'application' &&
-                                    isMobile
-                                }
                             />
                         ))}
                     </div>
@@ -359,13 +359,11 @@ function Page({
     pageAtom,
     hidden,
     pageStateAtom,
-    hideAlert,
 }: {
     pageIndex: number;
     pageAtom: PrimitiveAtom<InputFormPageData>;
     hidden: boolean;
     pageStateAtom: PrimitiveAtom<PageFormState>;
-    hideAlert?: boolean;
 }) {
     const [page, setPage] = useAtom(pageAtom);
 
@@ -433,25 +431,19 @@ function Page({
     return (
         <form
             ref={formRef}
-            className={cn(style.page, 'md:pb-0')}
+            className={style.page}
             style={hidden ? { display: 'none' } : {}}
             noValidate
             data-validated={shouldShowErrors || undefined}
         >
-            <div className="flex flex-col gap-4">
-                {page.title && (
-                    <h2 className={style.mainTitle}>{page.title}</h2>
-                )}
-                {page.description && (
-                    <p
-                        className={`${style.mainDescription} ${style.description}`}
-                    >
-                        {page.description}
-                    </p>
-                )}
-            </div>
-            {page.alert && !hideAlert && (
-                <Alert variant={'info'} className="-mt-4 max-w-[480px]">
+            {page.title && <h2 className="sr-only">{page.title}</h2>}
+            {page.description && (
+                <p className={`${style.mainDescription} ${style.description}`}>
+                    {page.description}
+                </p>
+            )}
+            {page.alert && (
+                <Alert variant={'info'} className="max-w-[480px]">
                     <AlertTitle>{page.alert.title}</AlertTitle>
                     <AlertDescription>
                         {page.alert.description}
@@ -483,22 +475,12 @@ function Question({
     const question = useAtomValue(questionAtom);
     const error = useMemo(() => atom<string | undefined>(undefined), []);
     const hackathon = useAtomValue(hackathonAtom);
+    const faqHref = resolveEventFaqHref(hackathon?.eventPagePayload);
 
     // hide question unless a sibling has the expected value.
     // when the question is hidden, clear its value so the the answers are not submitted.
     const setQuestion = useSetAtom(questionAtom);
-    const { visibleWhen } = question;
-
-    const isVisible = visibleWhen
-        ? questionValueMatches(
-              (
-                  siblings.find(
-                      (q) => q.questionId === visibleWhen.questionId
-                  ) as { value?: unknown } | undefined
-              )?.value,
-              visibleWhen.value
-          )
-        : true;
+    const isVisible = isQuestionVisibleOnForm(question, siblings);
 
     const isDisabled = isSubmissionQuestionDisabled(question, siblings);
     const isRequired = (question.required ?? false) && !isDisabled;
@@ -704,31 +686,7 @@ function Question({
         }
     }
 
-    const shouldShowNonCanadaWarning = useMemo(() => {
-        if (question.type !== 'api-dropdown') return false;
-        const apiDropdownQuestion = question as QuestionApiDropdown;
-        const isCountryQuestion =
-            apiDropdownQuestion.apiUrl.includes('country') ||
-            apiDropdownQuestion.title.toLowerCase().includes('country');
-        const selection =
-            typeof apiDropdownQuestion.selection === 'string'
-                ? apiDropdownQuestion.selection
-                : '';
-        if (!isCountryQuestion || !selection) return false;
-        return selection.trim().toLowerCase() !== 'canada';
-    }, [question]);
-
-    const [showNonCanadaWarning, setShowNonCanadaWarning] = useState(false);
-    useEffect(() => {
-        if (!shouldShowNonCanadaWarning) {
-            setShowNonCanadaWarning(false);
-            return;
-        }
-        const timeoutId = window.setTimeout(() => {
-            setShowNonCanadaWarning(true);
-        }, 180);
-        return () => window.clearTimeout(timeoutId);
-    }, [shouldShowNonCanadaWarning]);
+    const showNonCanadaWarning = showsNonCanadaWarning(question);
 
     if (!isVisible) return null;
 
@@ -740,41 +698,30 @@ function Question({
                 ? { 'data-question-id': question.questionId }
                 : {})}
         >
-            {question.type === 'api-dropdown' && (
-                <div
-                    className={cn(
-                        'grid transition-[grid-template-rows] duration-300 ease-out',
-                        showNonCanadaWarning
-                            ? 'grid-rows-[1fr]'
-                            : 'grid-rows-[0fr]'
-                    )}
-                    aria-hidden={!showNonCanadaWarning}
-                >
-                    <div className="min-h-0 overflow-hidden">
-                        <Alert variant="warning" className="mb-4 max-w-[480px]">
-                            <AlertTitle>
-                                This event requires in-person attendance
-                            </AlertTitle>
-                            <AlertDescription>
-                                {hackathon?.hackathonName} is an in-person event
-                                and requires attendance at SFU Burnaby. For
-                                questions about travel reimbursements, please{' '}
-                                <a
-                                    className="underline"
-                                    href={`${hackathon?.eventPagePayload?.websiteHref}/faq`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    tabIndex={
-                                        showNonCanadaWarning ? undefined : -1
-                                    }
-                                >
-                                    Read our FAQ
-                                </a>
-                                .
-                            </AlertDescription>
-                        </Alert>
-                    </div>
-                </div>
+            {question.type === 'api-dropdown' && showNonCanadaWarning && (
+                <Alert variant="warning" className="mb-4 max-w-[480px]">
+                    <AlertTitle>
+                        This event requires in-person attendance
+                    </AlertTitle>
+                    <AlertDescription>
+                        {hackathon?.hackathonName} is an in-person event and
+                        requires attendance at SFU Burnaby. For questions about
+                        travel reimbursements, please{' '}
+                        {faqHref ? (
+                            <a
+                                className="underline"
+                                href={faqHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                Read our FAQ
+                            </a>
+                        ) : (
+                            'read our FAQ'
+                        )}
+                        .
+                    </AlertDescription>
+                </Alert>
             )}
             {question.type === 'multiple-choice' && (
                 <ChoiceConditionalAlert

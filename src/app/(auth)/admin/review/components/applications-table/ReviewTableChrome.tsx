@@ -1,10 +1,8 @@
 'use client';
 
-import type { CSSProperties, ReactNode } from 'react';
-import { useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import {
     AdjustmentsHorizontalIcon,
-    CheckIcon,
     ChevronDoubleLeftIcon,
     ChevronDoubleRightIcon,
     ChevronDownIcon,
@@ -14,11 +12,8 @@ import {
     EnvelopeIcon,
     MagnifyingGlassIcon,
 } from '@heroicons/react/16/solid';
-import {
-    FlagIcon as FlagOutlineIcon,
-    UserIcon,
-} from '@heroicons/react/24/outline';
-import { FlagIcon, ShieldCheckIcon } from '@heroicons/react/24/solid';
+import { FlagIcon as FlagOutlineIcon } from '@heroicons/react/24/outline';
+import { FlagIcon, ShieldCheckIcon, UserIcon } from '@heroicons/react/24/solid';
 import clsx from 'clsx';
 import { CircleDot } from 'lucide-react';
 import type {
@@ -41,29 +36,16 @@ import {
     type ReviewFilterValueOption,
 } from '../ReviewTableFilters';
 import { PendingStatusMenuItems } from './statusCells';
-import type { Applicant, FlaggedFilter } from './types';
+import type { Applicant } from './types';
 
 const toolbarButtonClass =
     'inline-flex min-h-9 items-center gap-2 rounded-lg border border-neutral-600/60 bg-neutral-800/60 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-neutral-700/60';
 
-export function matchesFlaggedFilter(
-    filter: FlaggedFilter,
-    flagged: boolean,
-    hsFlagged: boolean
-) {
-    if (filter === 'regular') return flagged && !hsFlagged;
-    if (filter === 'highschooler') return hsFlagged;
-    return flagged || hsFlagged;
-}
-
 type ReviewTableToolbarProps = {
-    applicantTab: 'all' | 'flagged';
-    onApplicantTabChange: (tab: 'all' | 'flagged') => void;
-    flaggedFilter: FlaggedFilter;
-    onFlaggedFilterChange: (filter: FlaggedFilter) => void;
+    applicantTab: 'all' | 'flagged' | 'under19';
+    onApplicantTabChange: (tab: 'all' | 'flagged' | 'under19') => void;
     flaggedCount: number;
-    regularFlaggedCount: number;
-    highschoolerCount: number;
+    under19Count: number;
     globalFilter: string;
     onGlobalFilterChange: (value: string) => void;
     filterMenuOpen: boolean;
@@ -91,51 +73,11 @@ type ReviewTableToolbarProps = {
     ) => void;
 };
 
-function FlaggedFilterMenuItem({
-    selected,
-    icon,
-    label,
-    count,
-    onSelect,
-}: {
-    selected: boolean;
-    icon: ReactNode;
-    label: string;
-    count: number;
-    onSelect: () => void;
-}) {
-    return (
-        <DropdownMenuItem
-            className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-white focus:bg-neutral-800 focus:text-white"
-            onSelect={(e) => {
-                e.preventDefault();
-                onSelect();
-            }}
-        >
-            {icon}
-            <span className="flex-1">{label}</span>
-            {count > 0 ? (
-                <span className="rounded-md bg-neutral-700/80 px-1.5 text-xs font-semibold text-white/80">
-                    {count}
-                </span>
-            ) : null}
-            {selected ? (
-                <CheckIcon className="size-4 shrink-0 text-white/60" />
-            ) : (
-                <span className="size-4 shrink-0" aria-hidden />
-            )}
-        </DropdownMenuItem>
-    );
-}
-
 export function ReviewTableToolbar({
     applicantTab,
     onApplicantTabChange,
-    flaggedFilter,
-    onFlaggedFilterChange,
     flaggedCount,
-    regularFlaggedCount,
-    highschoolerCount,
+    under19Count,
     globalFilter,
     onGlobalFilterChange,
     filterMenuOpen,
@@ -152,43 +94,8 @@ export function ReviewTableToolbar({
     onColumnFiltersChange,
     onFilterValueLabelsChange,
 }: ReviewTableToolbarProps) {
-    const [flaggedMenuOpen, setFlaggedMenuOpen] = useState(false);
-    const closeMenuTimeoutRef = useRef<number | null>(null);
-
-    const openFlaggedMenu = () => {
-        if (closeMenuTimeoutRef.current != null) {
-            window.clearTimeout(closeMenuTimeoutRef.current);
-            closeMenuTimeoutRef.current = null;
-        }
-        setFlaggedMenuOpen(true);
-    };
-
-    const scheduleCloseFlaggedMenu = () => {
-        if (closeMenuTimeoutRef.current != null) {
-            window.clearTimeout(closeMenuTimeoutRef.current);
-        }
-        closeMenuTimeoutRef.current = window.setTimeout(() => {
-            setFlaggedMenuOpen(false);
-            closeMenuTimeoutRef.current = null;
-        }, 150);
-    };
-
-    const selectFlaggedFilter = (filter: FlaggedFilter) => {
-        onFlaggedFilterChange(filter);
-        setFlaggedMenuOpen(false);
-    };
-
-    const badgeCount =
-        applicantTab === 'flagged'
-            ? flaggedFilter === 'regular'
-                ? regularFlaggedCount
-                : flaggedFilter === 'highschooler'
-                  ? highschoolerCount
-                  : flaggedCount
-            : flaggedCount;
-
     return (
-        <div className="flex flex-col gap-2 px-3 py-2 sm:px-4">
+        <div className="flex flex-col gap-2 py-2">
             <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <button
@@ -205,84 +112,42 @@ export function ReviewTableToolbar({
                         <span className="sm:hidden">All</span>
                         <span className="hidden sm:inline">All Applicants</span>
                     </button>
-                    <DropdownMenu
-                        open={flaggedMenuOpen}
-                        onOpenChange={setFlaggedMenuOpen}
-                        modal={false}
+                    <button
+                        type="button"
+                        onClick={() => onApplicantTabChange('flagged')}
+                        className={clsx(
+                            'inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors sm:min-h-9',
+                            applicantTab === 'flagged'
+                                ? 'bg-neutral-700/60 text-white'
+                                : 'text-white/60 hover:bg-neutral-900 hover:text-white'
+                        )}
                     >
-                        <div
-                            onMouseEnter={openFlaggedMenu}
-                            onMouseLeave={scheduleCloseFlaggedMenu}
-                        >
-                            <DropdownMenuTrigger asChild>
-                                <button
-                                    type="button"
-                                    onClick={() => selectFlaggedFilter('both')}
-                                    className={clsx(
-                                        'inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors sm:min-h-9',
-                                        applicantTab === 'flagged'
-                                            ? 'bg-neutral-700/60 text-white'
-                                            : 'text-white/60 hover:bg-neutral-900 hover:text-white'
-                                    )}
-                                >
-                                    <FlagOutlineIcon className="size-5 shrink-0" />
-                                    Flagged
-                                    {badgeCount > 0 ? (
-                                        <span className="bg-caution-500 rounded-md px-1.5 text-xs font-semibold text-white">
-                                            {badgeCount}
-                                        </span>
-                                    ) : null}
-                                </button>
-                            </DropdownMenuTrigger>
-                        </div>
-                        <DropdownMenuContent
-                            align="start"
-                            sideOffset={6}
-                            className="z-[100] w-[220px] rounded-lg border-neutral-600/30 bg-neutral-900 p-1 text-white shadow-[0px_2px_2px_-1px_rgba(0,0,0,0.04),0px_4px_6px_-2px_rgba(0,0,0,0.12),0px_12px_16px_-4px_rgba(0,0,0,0.08)]"
-                            onMouseEnter={openFlaggedMenu}
-                            onMouseLeave={scheduleCloseFlaggedMenu}
-                            onCloseAutoFocus={(e) => e.preventDefault()}
-                        >
-                            <FlaggedFilterMenuItem
-                                selected={
-                                    applicantTab === 'flagged' &&
-                                    flaggedFilter === 'both'
-                                }
-                                icon={
-                                    <FlagOutlineIcon className="size-4 shrink-0 text-white/60" />
-                                }
-                                label="All flagged"
-                                count={flaggedCount}
-                                onSelect={() => selectFlaggedFilter('both')}
-                            />
-                            <FlaggedFilterMenuItem
-                                selected={
-                                    applicantTab === 'flagged' &&
-                                    flaggedFilter === 'regular'
-                                }
-                                icon={
-                                    <FlagIcon className="text-caution-500 size-4 shrink-0" />
-                                }
-                                label="Flagged"
-                                count={regularFlaggedCount}
-                                onSelect={() => selectFlaggedFilter('regular')}
-                            />
-                            <FlaggedFilterMenuItem
-                                selected={
-                                    applicantTab === 'flagged' &&
-                                    flaggedFilter === 'highschooler'
-                                }
-                                icon={
-                                    <ShieldCheckIcon className="text-danger-400 size-4 shrink-0" />
-                                }
-                                label="Under 19"
-                                count={highschoolerCount}
-                                onSelect={() =>
-                                    selectFlaggedFilter('highschooler')
-                                }
-                            />
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                        <FlagIcon className="size-5 shrink-0" />
+                        Flagged
+                        {flaggedCount > 0 ? (
+                            <span className="bg-caution-500 rounded-md px-1.5 text-xs font-semibold text-white">
+                                {flaggedCount}
+                            </span>
+                        ) : null}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => onApplicantTabChange('under19')}
+                        className={clsx(
+                            'inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors sm:min-h-9',
+                            applicantTab === 'under19'
+                                ? 'bg-neutral-700/60 text-white'
+                                : 'text-white/60 hover:bg-neutral-900 hover:text-white'
+                        )}
+                    >
+                        <ShieldCheckIcon className="size-5 shrink-0" />
+                        Under 19
+                        {under19Count > 0 ? (
+                            <span className="bg-danger-500 rounded-md px-1.5 text-xs font-semibold text-white">
+                                {under19Count}
+                            </span>
+                        ) : null}
+                    </button>
                 </div>
 
                 <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
@@ -369,7 +234,9 @@ type SelectionActionBarProps = {
     acceptPendingStatus: StatusEnum;
     onClearSelection: () => void;
     onChangePendingStatus: (next: StatusEnum) => void;
-    onFlag: (type: 'regular' | 'highschooler' | 'clear') => void;
+    onFlag: (
+        type: 'regular' | 'highschooler' | 'flagUnder19' | 'clear'
+    ) => void;
 };
 
 export function SelectionActionBar({
@@ -463,6 +330,14 @@ export function SelectionActionBar({
                         >
                             <ShieldCheckIcon className="text-danger-400 size-4 shrink-0" />
                             Under 19
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-white focus:bg-neutral-800 focus:text-white"
+                            onSelect={() => onFlag('flagUnder19')}
+                        >
+                            <FlagIcon className="text-caution-500 size-4 shrink-0" />
+                            <ShieldCheckIcon className="text-danger-400 size-4 shrink-0" />
+                            Flag + Under 19
                         </DropdownMenuItem>
                         <DropdownMenuItem
                             className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-white focus:bg-neutral-800 focus:text-white"

@@ -131,12 +131,6 @@ const adminLinks = [
         iconAlt: 'Review Applications logo',
     },
     {
-        href: '/admin/resumes',
-        label: 'Resume Bank',
-        icon: <InboxStackIcon className="h-6 w-6" />,
-        iconAlt: 'Resume Bank',
-    },
-    {
         href: '/admin/statistics',
         label: 'Statistics',
         icon: <ChartBarIcon className="h-6 w-6" />,
@@ -326,8 +320,7 @@ export default function SideBar({
             now,
             hackathon.projectGalleryOpen?.toDate() ?? null,
             hackathon.submissionDeadline?.toDate() ?? null,
-            initialData?.userRole,
-            hackathon.submissionOpen?.toDate() ?? null
+            initialData?.userRole
         );
 
     const { data: currentApplication } =

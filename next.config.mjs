@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
     cacheComponents: true,
+    partialPrefetching: true,
     typescript: { ignoreBuildErrors: true },
     skipTrailingSlashRedirect: true,
     images: {

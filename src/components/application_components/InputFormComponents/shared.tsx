@@ -79,7 +79,7 @@ export function computePageErrorState(
     if (shouldShowErrors && form) {
         error = !form.checkValidity() || state !== 'completed';
         if (error && extraCheck && state === 'completed') {
-            error = !form.reportValidity();
+            form.checkValidity();
         }
     }
 

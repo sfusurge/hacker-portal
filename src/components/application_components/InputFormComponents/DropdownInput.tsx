@@ -2,7 +2,7 @@
 
 import { type PrimitiveAtom, useAtom, WritableAtom } from 'jotai';
 import type { QuestionDropdown } from '../types';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useId } from 'react';
 import { StaticDropdown } from '@/components/ui/StaticDropdown/StaticDropdown';
 import style from './DropdownInput.module.css';
 
@@ -39,6 +39,7 @@ export function DropdownInput({
     const [errorMsg, setErrorMsg] = useState('');
     const [isInvalid, setIsInvalid] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
+    const errorId = useId();
     const allowMultiple = question.allowMultiple ?? false;
 
     const inputValue = toInputValue(question.value, allowMultiple);
@@ -109,7 +110,9 @@ export function DropdownInput({
                 }}
                 required={(question.required ?? false) && !disabled}
                 readOnly={disabled}
+                errorId={errorId}
                 placeholder={
+                    question.placeHolder ||
                     question.placeHoldder ||
                     question.description ||
                     'Select an option'
@@ -122,6 +125,9 @@ export function DropdownInput({
                     question.dropdownDescription || question.description
                 }
             />
+            <p id={errorId} className={style.errorText} aria-live="polite">
+                {errorMsg}
+            </p>
         </div>
     );
 }

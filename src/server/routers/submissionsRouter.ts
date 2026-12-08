@@ -227,7 +227,6 @@ export const submissionsRouter = router({
                     submissionQuestions: hackathons.submissionQuestions,
                     projectGalleryOpen: hackathons.projectGalleryOpen,
                     submissionDeadline: hackathons.submissionDeadline,
-                    submissionOpen: hackathons.submissionOpen,
                 })
                 .from(hackathons)
                 .where(eq(hackathons.id, input.hackathonId))
@@ -241,8 +240,7 @@ export const submissionsRouter = router({
                     Date.now(),
                     hackathonRow.projectGalleryOpen,
                     hackathonRow.submissionDeadline,
-                    viewer?.userRole,
-                    hackathonRow.submissionOpen
+                    viewer?.userRole
                 )
             ) {
                 throw new TRPCError({

@@ -7,7 +7,7 @@ import { FlagIcon as FlagOutlineIcon } from '@heroicons/react/24/outline';
 import { ShieldCheckIcon } from '@heroicons/react/24/solid';
 import { FlagIcon } from '@heroicons/react/24/solid';
 import type { ApplicationWithTeamInfo } from '@/server/routers/applicationsRouter';
-import type { StatusEnum } from '@/db/schema/applications';
+import type { StatusEnum, WaiverStatusEnum } from '@/db/schema/applications';
 import { getAcceptPendingStatusForEventLocation } from '@/lib/applicationAcceptStatus';
 import {
     DropdownMenu,
@@ -23,6 +23,7 @@ import type { Applicant } from './types';
 type UseReviewTableColumnsArgs = {
     extraColumns: ColumnDef<Applicant>[];
     showLocationColumn: boolean;
+    showWaiverColumn: boolean;
     isPendingUpdate: boolean;
     applicationDataMap: Map<number, ApplicationWithTeamInfo>;
     lastSelectionAnchorRef: MutableRefObject<number | null>;
@@ -35,6 +36,7 @@ type UseReviewTableColumnsArgs = {
             pendingStatus?: StatusEnum;
             flagged?: boolean;
             hsFlagged?: boolean;
+            waiverStatus?: WaiverStatusEnum;
         }
     ) => Promise<void>;
 };
@@ -42,6 +44,7 @@ type UseReviewTableColumnsArgs = {
 export function useReviewTableColumns({
     extraColumns,
     showLocationColumn,
+    showWaiverColumn,
     isPendingUpdate,
     applicationDataMap,
     lastSelectionAnchorRef,
@@ -89,15 +92,31 @@ export function useReviewTableColumns({
             },
             {
                 id: 'flagged',
-                accessorFn: (row) => (row.hsFlagged ? 2 : row.flagged ? 1 : 0),
+                accessorFn: (row) =>
+                    row.hsFlagged && row.flagged
+                        ? 3
+                        : row.hsFlagged
+                          ? 2
+                          : row.flagged
+                            ? 1
+                            : 0,
                 header: () => null,
                 cell: ({ row }) => {
-                    const { flagged, hsFlagged } = row.original;
-                    const ariaLabel = hsFlagged
-                        ? 'Under 19 flag'
-                        : flagged
-                          ? 'Flagged'
-                          : 'Set flag';
+                    const { flagged, hsFlagged, waiverStatus } = row.original;
+                    const ariaLabel =
+                        flagged && hsFlagged
+                            ? 'Flagged and under 19'
+                            : hsFlagged
+                              ? 'Under 19 flag'
+                              : flagged
+                                ? 'Flagged'
+                                : 'Set flag';
+                    const nextWaiverStatus =
+                        waiverStatus === 'verified' ? 'verified' : 'required';
+                    const clearedWaiverStatus =
+                        waiverStatus === 'verified'
+                            ? 'verified'
+                            : 'not_required';
 
                     return (
                         <DropdownMenu>
@@ -108,7 +127,12 @@ export function useReviewTableColumns({
                                     aria-label={ariaLabel}
                                     onClick={(e) => e.stopPropagation()}
                                 >
-                                    {hsFlagged ? (
+                                    {flagged && hsFlagged ? (
+                                        <span className="flex items-center gap-0.5">
+                                            <FlagIcon className="text-caution-500 size-5" />
+                                            <ShieldCheckIcon className="text-danger-400 size-4" />
+                                        </span>
+                                    ) : hsFlagged ? (
                                         <ShieldCheckIcon className="text-danger-400 size-5" />
                                     ) : flagged ? (
                                         <FlagIcon className="text-caution-500 size-5" />
@@ -120,7 +144,7 @@ export function useReviewTableColumns({
                             <DropdownMenuContent
                                 align="start"
                                 sideOffset={4}
-                                className="z-[100] w-[160px] rounded-lg border-neutral-600/30 bg-neutral-900 p-1 text-white shadow-[0px_2px_2px_-1px_rgba(0,0,0,0.04),0px_4px_6px_-2px_rgba(0,0,0,0.12),0px_12px_16px_-4px_rgba(0,0,0,0.08)]"
+                                className="z-[100] w-[190px] rounded-lg border-neutral-600/30 bg-neutral-900 p-1 text-white shadow-[0px_2px_2px_-1px_rgba(0,0,0,0.04),0px_4px_6px_-2px_rgba(0,0,0,0.12),0px_12px_16px_-4px_rgba(0,0,0,0.08)]"
                                 onClick={(e) => e.stopPropagation()}
                             >
                                 <DropdownMenuItem
@@ -129,8 +153,7 @@ export function useReviewTableColumns({
                                         void updateApplicantById(
                                             row.original.id,
                                             {
-                                                flagged: true,
-                                                hsFlagged: false,
+                                                flagged: !flagged,
                                             }
                                         );
                                     }}
@@ -144,14 +167,36 @@ export function useReviewTableColumns({
                                         void updateApplicantById(
                                             row.original.id,
                                             {
-                                                flagged: false,
-                                                hsFlagged: true,
+                                                hsFlagged: !hsFlagged,
+                                                waiverStatus: hsFlagged
+                                                    ? clearedWaiverStatus
+                                                    : nextWaiverStatus,
                                             }
                                         );
                                     }}
                                 >
                                     <ShieldCheckIcon className="text-danger-400 size-4 shrink-0" />
                                     Under 19
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-white focus:bg-neutral-800 focus:text-white"
+                                    onSelect={() => {
+                                        const bothSet = flagged && hsFlagged;
+                                        void updateApplicantById(
+                                            row.original.id,
+                                            {
+                                                flagged: !bothSet,
+                                                hsFlagged: !bothSet,
+                                                waiverStatus: bothSet
+                                                    ? clearedWaiverStatus
+                                                    : nextWaiverStatus,
+                                            }
+                                        );
+                                    }}
+                                >
+                                    <FlagIcon className="text-caution-500 size-4 shrink-0" />
+                                    <ShieldCheckIcon className="text-danger-400 size-4 shrink-0" />
+                                    Flag + Under 19
                                 </DropdownMenuItem>
                                 {(flagged || hsFlagged) && (
                                     <DropdownMenuItem
@@ -162,24 +207,129 @@ export function useReviewTableColumns({
                                                 {
                                                     flagged: false,
                                                     hsFlagged: false,
+                                                    waiverStatus:
+                                                        clearedWaiverStatus,
                                                 }
                                             );
                                         }}
                                     >
                                         <FlagOutlineIcon className="size-4 shrink-0 text-white/50" />
-                                        Remove flag
+                                        Remove flags
                                     </DropdownMenuItem>
                                 )}
                             </DropdownMenuContent>
                         </DropdownMenu>
                     );
                 },
-                size: 56,
-                minSize: 56,
+                size: 64,
+                minSize: 64,
                 enableResizing: false,
                 enableSorting: false,
                 enableColumnFilter: false,
             },
+            ...(showWaiverColumn
+                ? ([
+                      {
+                          id: 'waiver',
+                          header: 'Waiver',
+                          accessorFn: (row) =>
+                              row.hsFlagged ? row.waiverStatus : 'not_required',
+                          size: 120,
+                          minSize: 104,
+                          enableColumnFilter: true,
+                          enableResizing: false,
+                          sortUndefined: 'last',
+                          sortDescFirst: true,
+                          filterFn: (row, _columnId, filterValue) => {
+                              if (filterValue == null || filterValue === '')
+                                  return true;
+                              return (
+                                  row.original.hsFlagged &&
+                                  row.original.waiverStatus === filterValue
+                              );
+                          },
+                          cell: ({ row }) => {
+                              const { hsFlagged, waiverStatus } = row.original;
+                              if (!hsFlagged) {
+                                  return (
+                                      <span
+                                          className="text-base text-white/30"
+                                          aria-hidden
+                                      >
+                                          —
+                                      </span>
+                                  );
+                              }
+
+                              const verified = waiverStatus === 'verified';
+
+                              return (
+                                  <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                          <button
+                                              type="button"
+                                              className={`inline-flex h-8 items-center rounded-lg px-2.5 text-sm font-medium ${
+                                                  verified
+                                                      ? 'bg-success-950 text-success-300'
+                                                      : 'bg-caution-500/15 text-caution-500'
+                                              }`}
+                                              aria-label={`Waiver ${
+                                                  verified
+                                                      ? 'verified'
+                                                      : 'required'
+                                              }`}
+                                              onClick={(e) =>
+                                                  e.stopPropagation()
+                                              }
+                                          >
+                                              {verified
+                                                  ? 'Verified'
+                                                  : 'Required'}
+                                          </button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent
+                                          align="start"
+                                          sideOffset={4}
+                                          className="z-[100] w-[190px] rounded-lg border-neutral-600/30 bg-neutral-900 p-1 text-white shadow-[0px_2px_2px_-1px_rgba(0,0,0,0.04),0px_4px_6px_-2px_rgba(0,0,0,0.12),0px_12px_16px_-4px_rgba(0,0,0,0.08)]"
+                                          onClick={(e) => e.stopPropagation()}
+                                      >
+                                          <DropdownMenuItem
+                                              className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-white focus:bg-neutral-800 focus:text-white"
+                                              onSelect={() => {
+                                                  void updateApplicantById(
+                                                      row.original.id,
+                                                      {
+                                                          waiverStatus:
+                                                              'verified',
+                                                      }
+                                                  );
+                                              }}
+                                          >
+                                              <ShieldCheckIcon className="text-success-300 size-4 shrink-0" />
+                                              Mark verified
+                                          </DropdownMenuItem>
+                                          <DropdownMenuItem
+                                              className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-white focus:bg-neutral-800 focus:text-white"
+                                              onSelect={() => {
+                                                  void updateApplicantById(
+                                                      row.original.id,
+                                                      {
+                                                          waiverStatus:
+                                                              'required',
+                                                      }
+                                                  );
+                                              }}
+                                          >
+                                              <FlagOutlineIcon className="size-4 shrink-0 text-white/50" />
+                                              Reset to required
+                                          </DropdownMenuItem>
+                                      </DropdownMenuContent>
+                                  </DropdownMenu>
+                              );
+                          },
+                      },
+                  ] satisfies ColumnDef<Applicant>[])
+                : []),
             {
                 id: 'applicantName',
                 accessorFn: (row) =>
@@ -325,6 +475,7 @@ export function useReviewTableColumns({
         return columns;
     }, [
         showLocationColumn,
+        showWaiverColumn,
         extraColumns,
         isPendingUpdate,
         updateApplicantById,

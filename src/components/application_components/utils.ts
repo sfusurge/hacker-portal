@@ -168,7 +168,16 @@ export async function processResponseForServer(
     for (const page of pages) {
         for (const question of page.questions) {
             if (question.type === 'file-upload') {
-                question.fileLinks = []; // flush previous links if any
+                // Keep links from uploads that already completed in the browser.
+                // For a single-file question, a newly selected file replaces the old one.
+                if (
+                    !question.allowMultiple &&
+                    (question.fileList?.length ?? 0) > 0
+                ) {
+                    question.fileLinks = [];
+                } else {
+                    question.fileLinks = [...(question.fileLinks ?? [])];
+                }
                 for (const f of question.fileList ?? []) {
                     let filename = f.name;
                     if (question.allowMultiple && question.fileUploadPath) {

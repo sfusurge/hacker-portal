@@ -9,7 +9,7 @@ export async function mockCaller(
         email = TEST_EMAIL,
         firstName = TEST_FIRST_NAME,
         lastName = TEST_LAST_NAME,
-        userRole = 'user',
+        userRole = 'owner',
         phoneNumber = '123456789',
         image = 'imageurl',
     }: Partial<Awaited<ReturnType<typeof getUserData>>> = {}

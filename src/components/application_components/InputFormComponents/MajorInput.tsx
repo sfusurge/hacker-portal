@@ -2,7 +2,7 @@
 
 import { type PrimitiveAtom, useAtom, WritableAtom } from 'jotai';
 import type { QuestionMajorInput } from '../types';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useId } from 'react';
 import { MajorOptions } from './MajorOptions';
 import style from './MajorInput.module.css';
 
@@ -19,6 +19,7 @@ export function MajorInput({
     const [errorMsg, setErrorMsg] = useState('');
     const [isInvalid, setIsInvalid] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
+    const errorId = useId();
 
     useEffect(() => {
         if (!inputRef.current) return;
@@ -110,7 +111,11 @@ export function MajorInput({
                 readOnly={disabled}
                 placeholder={question.title}
                 isInvalid={isInvalid}
+                errorId={errorId}
             />
+            <p id={errorId} className={style.errorText} aria-live="polite">
+                {errorMsg}
+            </p>
         </div>
     );
 }
