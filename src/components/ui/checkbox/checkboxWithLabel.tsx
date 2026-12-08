@@ -54,7 +54,7 @@ export const CheckBoxWithLabel = forwardRef<
                 {name && (
                     <div
                         className={cn(
-                            'w-full',
+                            'min-w-0 flex-1',
                             required &&
                                 "after:text-brand-500 after:ml-1 after:content-['*']"
                         )}

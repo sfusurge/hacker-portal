@@ -18,6 +18,7 @@ form[data-validated]
 }
 
 .optionLabel {
+    box-sizing: border-box;
     border: 1px solid var(--border-neutral-secondary);
     background-color: var(--background-neutral-secondary);
     border-radius: 8px;
