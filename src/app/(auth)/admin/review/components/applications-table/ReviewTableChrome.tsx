@@ -1,7 +1,6 @@
 'use client';
 
 import type { CSSProperties } from 'react';
-import Link from 'next/link';
 import {
     AdjustmentsHorizontalIcon,
     ChevronDoubleLeftIcon,
@@ -9,16 +8,12 @@ import {
     ChevronDownIcon,
     ChevronLeftIcon,
     ChevronRightIcon,
-    ChartBarIcon,
     DocumentArrowDownIcon,
     EnvelopeIcon,
     MagnifyingGlassIcon,
 } from '@heroicons/react/16/solid';
-import {
-    FlagIcon as FlagOutlineIcon,
-    UserIcon,
-} from '@heroicons/react/24/outline';
-import { FlagIcon, ShieldCheckIcon } from '@heroicons/react/24/solid';
+import { FlagIcon as FlagOutlineIcon } from '@heroicons/react/24/outline';
+import { FlagIcon, ShieldCheckIcon, UserIcon } from '@heroicons/react/24/solid';
 import clsx from 'clsx';
 import { CircleDot } from 'lucide-react';
 import type {
@@ -100,7 +95,7 @@ export function ReviewTableToolbar({
     onFilterValueLabelsChange,
 }: ReviewTableToolbarProps) {
     return (
-        <div className="flex flex-col gap-2 px-3 py-2 sm:px-4">
+        <div className="flex flex-col gap-2 py-2">
             <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <button
@@ -127,7 +122,7 @@ export function ReviewTableToolbar({
                                 : 'text-white/60 hover:bg-neutral-900 hover:text-white'
                         )}
                     >
-                        <FlagOutlineIcon className="size-5 shrink-0" />
+                        <FlagIcon className="size-5 shrink-0" />
                         Flagged
                         {flaggedCount > 0 ? (
                             <span className="bg-caution-500 rounded-md px-1.5 text-xs font-semibold text-white">
@@ -145,7 +140,7 @@ export function ReviewTableToolbar({
                                 : 'text-white/60 hover:bg-neutral-900 hover:text-white'
                         )}
                     >
-                        <ShieldCheckIcon className="text-danger-400 size-5 shrink-0" />
+                        <ShieldCheckIcon className="size-5 shrink-0" />
                         Under 19
                         {under19Count > 0 ? (
                             <span className="bg-danger-500 rounded-md px-1.5 text-xs font-semibold text-white">
@@ -203,16 +198,6 @@ export function ReviewTableToolbar({
                                 </>
                             }
                         />
-                        <Link
-                            href="/admin/statistics"
-                            className={clsx(
-                                toolbarButtonClass,
-                                'min-h-10 sm:min-h-9'
-                            )}
-                        >
-                            <ChartBarIcon className="size-4" />
-                            Statistics
-                        </Link>
                         <button
                             type="button"
                             onClick={onExport}

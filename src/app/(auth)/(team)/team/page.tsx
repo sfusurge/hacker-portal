@@ -3,9 +3,20 @@ import { createCaller } from '@/server/appRouter';
 import { getCachedActiveHackathon } from '@/server/getCachedActiveHackathon';
 import { getCachedBasicUserInfo } from '@/server/getCachedUserData';
 import { getIcon } from '@/utils/blobHelper';
+import { connection } from 'next/server';
 import { redirect } from 'next/navigation';
+import { Suspense } from 'react';
 
-export default async function Team() {
+export default function Team() {
+    return (
+        <Suspense fallback={null}>
+            <TeamContent />
+        </Suspense>
+    );
+}
+
+async function TeamContent() {
+    await connection();
     const user = await getCachedBasicUserInfo();
 
     if (!user) {
