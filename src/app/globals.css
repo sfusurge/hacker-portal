@@ -377,3 +377,8 @@ button {
     -ms-overflow-style: none;
     scrollbar-width: none;
 }
+
+* {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-neutral-secondary) transparent;
+}
