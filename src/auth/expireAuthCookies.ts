@@ -23,10 +23,14 @@ function sharedDomain(): string | undefined {
 
 // Clear portal host-only session cookie.
 export function expireLegacyPortalAuthCookies(
-    _request: NextRequest,
+    request: NextRequest,
     response: NextResponse
 ) {
     if (!sharedDomain()) return;
+    const legacy =
+        request.cookies.get(SESSION_COOKIE)?.value ??
+        request.cookies.get(SESSION_COOKIE_INSECURE)?.value;
+    if (!legacy) return;
     expire(response, SESSION_COOKIE);
     expire(response, SESSION_COOKIE_INSECURE);
     expire(response, SESSION_COOKIE, 'portal.sfusurge.com');
@@ -35,9 +39,14 @@ export function expireLegacyPortalAuthCookies(
 
 // Clear session cookie on every scope (logout).
 export function expireAllAuthCookies(
-    _request: NextRequest,
+    request: NextRequest,
     response: NextResponse
 ) {
+    const token =
+        request.cookies.get(SESSION_COOKIE)?.value ??
+        request.cookies.get(SESSION_COOKIE_INSECURE)?.value;
+    if (!token) return;
+
     const shared = sharedDomain();
     for (const name of [SESSION_COOKIE, SESSION_COOKIE_INSECURE]) {
         expire(response, name);
