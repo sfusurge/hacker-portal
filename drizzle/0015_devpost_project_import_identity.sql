@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "devpost_projects_hackathon_submission_url_uq" ON "devpost_projects" USING btree ("hackathon_id","submission_url") WHERE "devpost_projects"."submission_url" is not null;

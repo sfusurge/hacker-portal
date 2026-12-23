@@ -4,8 +4,10 @@ import {
     pgTable,
     text,
     timestamp,
+    uniqueIndex,
     varchar,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { hackathons } from './hackathons';
 import { judgingKindEnum } from './judgingKind';
@@ -50,6 +52,11 @@ export const devpostProjects = pgTable(
             table.hackathonId,
             table.kind
         ),
+        // Rows are duplicate only when same hackathon ID and same non-null URL
+        // to allow for manual entries where there may not be URLs
+        uniqueIndex('devpost_projects_hackathon_submission_url_uq')
+            .on(table.hackathonId, table.submissionUrl)
+            .where(sql`${table.submissionUrl} is not null`),
     ]
 );
 
