@@ -14,7 +14,7 @@ export const devpostImportProjectSchema = z.object({
     teamName: z.string().trim().min(1).max(256).nullable(),
     memberSeats: z.array(devpostMemberSeatSchema).min(1).max(25),
     tracks: z.array(z.string().trim().min(1).max(512)).default([]),
-    kind: z.enum(['software', 'hardware']).nullable(),
+    kind: z.enum(['software', 'hardware']),
 });
 
 export const devpostSeatMatchResultSchema = z.discriminatedUnion('status', [
