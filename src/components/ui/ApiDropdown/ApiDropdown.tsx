@@ -36,6 +36,7 @@ type ApiDropdownProps = {
     debounceMs?: number;
     isInvalid?: boolean;
     allowCustom?: boolean;
+    fallbackOption?: string;
     errorId?: string;
 };
 
@@ -48,6 +49,7 @@ export function ApiDropdown({
     debounceMs = 300,
     isInvalid = false,
     allowCustom = false,
+    fallbackOption,
     errorId,
 }: ApiDropdownProps) {
     const [options, setOptions] = useState<ApiDropdownOption[]>([]);
@@ -222,6 +224,21 @@ export function ApiDropdown({
                 o.value.toLowerCase() === searchQuery.trim().toLowerCase()
         );
 
+    const fallbackValue = fallbackOption?.trim() ?? '';
+    const showFallback =
+        !!fallbackValue &&
+        showEmpty &&
+        searchQuery.trim().length > 0 &&
+        !options.some((o) => o.value === fallbackValue);
+
+    const handleSelectFallback = () => {
+        if (!fallbackValue) return;
+        setValue(fallbackValue);
+        onChange(fallbackValue);
+        setSearchQuery('');
+        setOpen(false);
+    };
+
     const showInitialLoading =
         isSearching && offset === 0 && options.length === 0;
 
@@ -261,6 +278,24 @@ export function ApiDropdown({
             <div className="flex flex-col gap-0.5 px-1 pb-1">
                 {showInitialLoading && (
                     <ComboboxEmptyState>Loading...</ComboboxEmptyState>
+                )}
+
+                {showFallback && (
+                    <ComboboxOptionRow selected={value === fallbackValue}>
+                        <input
+                            type="radio"
+                            name="api-dropdown-select"
+                            checked={value === fallbackValue}
+                            onChange={handleSelectFallback}
+                            className={comboboxNativeControlClass}
+                        />
+                        <ComboboxRadioIndicator
+                            checked={value === fallbackValue}
+                        />
+                        <span className="min-w-0 flex-1 truncate text-base font-normal text-white">
+                            {fallbackValue}
+                        </span>
+                    </ComboboxOptionRow>
                 )}
 
                 {showEmpty && (

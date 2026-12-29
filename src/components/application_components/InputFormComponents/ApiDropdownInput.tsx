@@ -124,6 +124,7 @@ export function ApiDropdownInput({
                 placeholder={question.placeHolder || question.title}
                 isInvalid={isInvalid}
                 allowCustom={question.allowCustom ?? false}
+                fallbackOption={question.fallbackOption}
                 errorId={errorId}
             />
             <p id={errorId} className={style.errorText} aria-live="polite">

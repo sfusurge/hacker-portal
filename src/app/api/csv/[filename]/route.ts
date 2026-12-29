@@ -59,6 +59,19 @@ function parseCSV(text: string, skipHeader: boolean): CsvOption[] {
     return ans;
 }
 
+function compactSearchText(text: string): string {
+    return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+/** Match ignoring spaces and punctuation, so "highschool" finds "High School". */
+function matchesQuery(name: string, q: string): boolean {
+    const lower = name.toLowerCase();
+    if (lower.includes(q)) return true;
+    const compactQ = compactSearchText(q);
+    if (!compactQ) return false;
+    return compactSearchText(lower).includes(compactQ);
+}
+
 async function getCsvData(filename: string): Promise<CsvOption[]> {
     if (!ALLOWED_FILES.includes(filename as any)) {
         throw new Error(`File ${filename} is not allowed`);
@@ -114,7 +127,7 @@ export async function GET(
         const data = await getCsvData(filename);
 
         let filtered = q
-            ? data.filter((item) => item.name.toLowerCase().includes(q))
+            ? data.filter((item) => matchesQuery(item.name, q))
             : data;
 
         // Queries like UBC, SFU, MIT or CICCC never appear in the school

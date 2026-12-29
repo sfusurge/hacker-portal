@@ -171,7 +171,7 @@ interface Question extends Entry {
     required?: boolean;
     autoComplete?: HTMLInputAutoCompleteAttribute;
     hideTitle?: boolean;
-    visibleWhen?: { questionId: number; value: string };
+    visibleWhen?: { questionId: number; value: string | string[] };
     disabled?: boolean;
     disabledWhen?: { questionId: number; value: string };
     displayRole?: DisplayRoles;
@@ -328,6 +328,8 @@ export interface QuestionApiDropdown extends Question {
     selection: string;
     placeHolder?: string;
     allowCustom?: boolean;
+    /** Option offered when a search finds no results (e.g. a school not in the list). */
+    fallbackOption?: string;
 }
 
 export interface QuestionMajorInput extends Question {

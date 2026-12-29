@@ -260,7 +260,7 @@ export function ReviewApplicantsTable({
         [data]
     );
     const flaggedCount = useMemo(
-        () => data.filter((row) => row.flagged || row.hsFlagged).length,
+        () => data.filter((row) => row.flagged).length,
         [data]
     );
 
@@ -272,9 +272,7 @@ export function ReviewApplicantsTable({
                 : new Set(
                       data
                           .filter((row) =>
-                              tab === 'flagged'
-                                  ? row.flagged || row.hsFlagged
-                                  : row.hsFlagged
+                              tab === 'flagged' ? row.flagged : row.hsFlagged
                           )
                           .map((row) => row.id)
                   )
@@ -285,9 +283,7 @@ export function ReviewApplicantsTable({
         if (applicantTab === 'all') return data;
         return data.filter(
             (row) =>
-                (applicantTab === 'flagged'
-                    ? row.flagged || row.hsFlagged
-                    : row.hsFlagged) ||
+                (applicantTab === 'flagged' ? row.flagged : row.hsFlagged) ||
                 (stickyTabIds?.has(row.id) ?? false)
         );
     }, [applicantTab, data, stickyTabIds]);

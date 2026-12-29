@@ -44,7 +44,7 @@ function getColorByIndex(index: number): string {
 const MIN_COUNT_FOR_OWN_SLICE = 2;
 /** Schools need a larger cohort before getting their own slice */
 const MIN_SCHOOL_COUNT_FOR_OWN_SLICE = 7;
-const SECONDARY_SCHOOL_LABEL = 'Secondary / High School';
+const SECONDARY_SCHOOL_LABEL = 'Secondary School / High School';
 
 const SECONDARY_EDUCATION_VALUES = new Set([
     'secondary',

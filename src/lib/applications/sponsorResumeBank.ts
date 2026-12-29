@@ -24,7 +24,7 @@ export const SPONSOR_RESUME_BANK_ROLES = [
     'linkedin',
 ] as const satisfies readonly DisplayRole[];
 
-export const SECONDARY_SCHOOL_LABEL = 'Secondary / High School';
+export const SECONDARY_SCHOOL_LABEL = 'Secondary School / High School';
 export const OTHER_SCHOOL_LABEL = 'Other';
 export const MIN_SCHOOL_COUNT_FOR_LABEL = 7;
 
