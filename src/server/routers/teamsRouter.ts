@@ -11,6 +11,9 @@ import {
     teams,
 } from '@/db/schema/teams';
 import { applications } from '@/db/schema/applications';
+import { checkIns } from '@/db/schema/checkIn';
+import { devpostProjects } from '@/db/schema/devpostProjects';
+import { events } from '@/db/schema/events';
 import {
     eq,
     and,
@@ -20,6 +23,7 @@ import {
     TablesRelationalConfig,
     sql,
     inArray,
+    notInArray,
     count,
 } from 'drizzle-orm';
 import {
@@ -31,7 +35,7 @@ import { adminProcedure, protectedProcedure, router } from '../trpc';
 import { user } from '@/db/schema/users/users';
 import { PgQueryResultHKT, PgTransaction } from 'drizzle-orm/pg-core';
 
-import { user as userTable } from '@/db/schema/users/users';
+import { user as userTable, UserRoleEnum } from '@/db/schema/users/users';
 
 import { getSixDigitId, teamRNGParams } from '@/lib/PRNG/LCG';
 import { z } from 'zod';
@@ -353,6 +357,198 @@ export const teamsRouter = router({
         )
         .query(async ({ input }) => {
             return getTeamsWithCountWithProject(input.hackathonId ?? -1);
+        }),
+
+    getTeamsForAdmin: adminProcedure
+        .input(z.object({ hackathonId: z.number().int() }))
+        .query(async ({ input }) => {
+            const teamRows = await databaseClient
+                .select({
+                    id: teams.id,
+                    name: teams.name,
+                    displayId: teams.displayId,
+                    maxMembersCount: teams.maxMembersCount,
+                })
+                .from(teams)
+                .where(eq(teams.hackathonId, input.hackathonId))
+                .orderBy(asc(teams.name), asc(teams.id));
+
+            const memberRows = await databaseClient
+                .select({
+                    teamId: membersTable.teamId,
+                    userId: userTable.id,
+                    firstName: userTable.firstName,
+                    lastName: userTable.lastName,
+                    email: userTable.email,
+                })
+                .from(membersTable)
+                .innerJoin(teams, eq(teams.id, membersTable.teamId))
+                .innerJoin(userTable, eq(userTable.id, membersTable.userId))
+                .where(eq(teams.hackathonId, input.hackathonId))
+                .orderBy(asc(membersTable.createdAt), asc(userTable.id));
+
+            const projectRows = await databaseClient
+                .select({
+                    id: devpostProjects.id,
+                    teamId: devpostProjects.teamId,
+                    title: devpostProjects.title,
+                    submissionUrl: devpostProjects.submissionUrl,
+                    tracks: devpostProjects.tracks,
+                    kind: devpostProjects.kind,
+                })
+                .from(devpostProjects)
+                .where(eq(devpostProjects.hackathonId, input.hackathonId))
+                .orderBy(asc(devpostProjects.id));
+            // return a list of teams, each team has its own members and projects list
+            return teamRows.map((team) => ({
+                ...team,
+                members: memberRows.filter((m) => m.teamId === team.id),
+                projects: projectRows.filter((p) => p.teamId === team.id),
+            }));
+        }),
+
+    // get the hackers who checked but are not on a team
+    getUnassignedHackers: adminProcedure
+        .input(z.object({ hackathonId: z.number().int() }))
+        .query(async ({ input }) => {
+            const usersOnTeams = databaseClient
+                .select({ userId: membersTable.userId })
+                .from(membersTable)
+                .innerJoin(teams, eq(teams.id, membersTable.teamId))
+                .where(eq(teams.hackathonId, input.hackathonId));
+
+            return databaseClient
+                .selectDistinct({
+                    userId: userTable.id,
+                    firstName: userTable.firstName,
+                    lastName: userTable.lastName,
+                    email: userTable.email,
+                })
+                .from(checkIns)
+                .innerJoin(events, eq(events.id, checkIns.eventId))
+                .innerJoin(userTable, eq(userTable.id, checkIns.userId))
+                .where(
+                    and(
+                        eq(events.hackathonId, input.hackathonId),
+                        eq(userTable.userRole, UserRoleEnum.user),
+                        notInArray(userTable.id, usersOnTeams)
+                    )
+                )
+                .orderBy(asc(userTable.firstName), asc(userTable.id));
+        }),
+
+    // add, move, or remove a hacker. if teamId is null it removes them from their team
+    setUserTeam: adminProcedure
+        .input(
+            z.object({
+                hackathonId: z.number().int(),
+                userId: z.number().int(),
+                teamId: z.number().int().nullable(),
+            })
+        )
+        .mutation(async ({ input }) => {
+            const { hackathonId, userId, teamId } = input;
+
+            await databaseClient.transaction(async (tx) => {
+                const [existingUser] = await tx
+                    .select({ id: userTable.id })
+                    .from(userTable)
+                    .where(eq(userTable.id, userId))
+                    .for('update');
+
+                if (!existingUser) {
+                    throw new ResourceNotFoundError({
+                        id: userId,
+                        resourceType: 'user',
+                    });
+                }
+
+                if (teamId !== null) {
+                    const [team] = await tx
+                        .select({ maxMembersCount: teams.maxMembersCount })
+                        .from(teams)
+                        .where(
+                            and(
+                                eq(teams.id, teamId),
+                                eq(teams.hackathonId, hackathonId)
+                            )
+                        )
+                        .for('update');
+
+                    if (!team) {
+                        throw new ResourceNotFoundError({
+                            id: teamId,
+                            resourceType: 'team',
+                        });
+                    }
+
+                    const teamMembers = await tx
+                        .select({ userId: membersTable.userId })
+                        .from(membersTable)
+                        .where(eq(membersTable.teamId, teamId));
+
+                    const otherMembers = teamMembers.filter(
+                        (member) => member.userId !== userId
+                    );
+
+                    if (otherMembers.length >= team.maxMembersCount) {
+                        throw new BadRequestError(
+                            `Team is full (max ${team.maxMembersCount} members)`
+                        );
+                    }
+                }
+
+                // remove them from their curr team in this hackathon
+                const hackathonTeamIds = tx
+                    .select({ id: teams.id })
+                    .from(teams)
+                    .where(eq(teams.hackathonId, hackathonId));
+
+                await tx
+                    .delete(membersTable)
+                    .where(
+                        and(
+                            eq(membersTable.userId, userId),
+                            inArray(membersTable.teamId, hackathonTeamIds)
+                        )
+                    );
+
+                if (teamId !== null) {
+                    await tx.insert(membersTable).values({ teamId, userId });
+                }
+            });
+
+            return { userId, teamId };
+        }),
+
+    // allow admin to fix a Devpost project's tracks and software/hardware kind
+    updateProject: adminProcedure
+        .input(
+            z.object({
+                projectId: z.number().int(),
+                tracks: z.array(z.string().trim().min(1).max(512)),
+                kind: z.enum(['software', 'hardware']),
+            })
+        )
+        .mutation(async ({ input }) => {
+            const [project] = await databaseClient
+                .update(devpostProjects)
+                .set({
+                    tracks: input.tracks,
+                    kind: input.kind,
+                    updatedAt: new Date(),
+                })
+                .where(eq(devpostProjects.id, input.projectId))
+                .returning();
+
+            if (!project) {
+                throw new ResourceNotFoundError({
+                    id: input.projectId,
+                    resourceType: 'project',
+                });
+            }
+
+            return project;
         }),
 
     resolveTeamIdentifier: protectedProcedure

@@ -11,6 +11,10 @@ import {
 } from '../utils';
 import { BadRequestError, ResourceNotFoundError } from '@/server/exceptions';
 import { getUserData } from '@/server/auth/sessionUser';
+import { databaseClient } from '@/db/client';
+import { checkIns } from '@/db/schema/checkIn';
+import { devpostProjects } from '@/db/schema/devpostProjects';
+import { events } from '@/db/schema/events';
 
 describe('teams routes tests', () => {
     const trpcClient = createCaller({});
@@ -215,5 +219,200 @@ describe('teams routes tests', () => {
             user1UpdatedTeam?.members.map(({ userId }) => userId),
             [user!.id]
         );
+    });
+
+    describe('admin team management', () => {
+        // creates a user, logs in as them, and creates a team they belong to
+        async function createTeamWithNewUser(name: string) {
+            const member = await mockCaller(trpcClient, {
+                email: `${name}@surge.com`,
+            });
+            const team = await trpcClient.teams.createTeam({
+                hackathonId: hackathon.id,
+                name,
+            });
+            return { team, userId: member!.id };
+        }
+
+        async function getMemberIdsByTeam() {
+            const teams = await trpcClient.teams.getTeamsForAdmin({
+                hackathonId: hackathon.id,
+            });
+            const result: Record<string, number[]> = {};
+            for (const team of teams) {
+                result[team.name] = team.members.map((m) => m.userId);
+            }
+            return result;
+        }
+
+        it('setUserTeam adds, moves, and removes a user', async () => {
+            const a = await createTeamWithNewUser('A');
+            const b = await createTeamWithNewUser('B');
+            const hackathonId = hackathon.id;
+            const userId = user!.id;
+
+            await trpcClient.teams.setUserTeam({
+                hackathonId,
+                userId,
+                teamId: a.team.id,
+            });
+            assert.deepEqual(await getMemberIdsByTeam(), {
+                A: [a.userId, userId],
+                B: [b.userId],
+            });
+
+            await trpcClient.teams.setUserTeam({
+                hackathonId,
+                userId,
+                teamId: b.team.id,
+            });
+            assert.deepEqual(await getMemberIdsByTeam(), {
+                A: [a.userId],
+                B: [b.userId, userId],
+            });
+
+            // removing the last member keeps the empty team
+            await trpcClient.teams.setUserTeam({
+                hackathonId,
+                userId: a.userId,
+                teamId: null,
+            });
+            assert.deepEqual(await getMemberIdsByTeam(), {
+                A: [],
+                B: [b.userId, userId],
+            });
+        });
+
+        it('setUserTeam rejects a full team and keeps the user on their old team', async () => {
+            const full = await createTeamWithNewUser('Full');
+            for (const i of [1, 2, 3]) {
+                await mockCaller(trpcClient, { email: `full${i}@surge.com` });
+                await trpcClient.teams.joinTeam({
+                    teamDisplayId: full.team.displayId,
+                });
+            }
+            const old = await createTeamWithNewUser('Old');
+
+            await expect(
+                trpcClient.teams.setUserTeam({
+                    hackathonId: hackathon.id,
+                    userId: old.userId,
+                    teamId: full.team.id,
+                })
+            ).rejects.toThrowError(BadRequestError);
+
+            const memberIds = await getMemberIdsByTeam();
+            assert.deepEqual(memberIds['Old'], [old.userId]);
+            assert.equal(memberIds['Full'].length, 4);
+        });
+
+        it('setUserTeam only affects the given hackathon', async () => {
+            const hackathon2 = await trpcClient.hackathons.addHackathon({
+                name: 'Hackathon 2',
+                startDate: TEST_HACKATHON_START_DATE,
+                endDate: TEST_HACKATHON_END_DATE,
+                hackingStart: TEST_HACKING_START,
+            });
+            const a = await createTeamWithNewUser('A');
+
+            await expect(
+                trpcClient.teams.setUserTeam({
+                    hackathonId: hackathon2.id,
+                    userId: a.userId,
+                    teamId: a.team.id,
+                })
+            ).rejects.toThrowError(ResourceNotFoundError);
+
+            await trpcClient.teams.setUserTeam({
+                hackathonId: hackathon2.id,
+                userId: a.userId,
+                teamId: null,
+            });
+            assert.deepEqual(await getMemberIdsByTeam(), { A: [a.userId] });
+        });
+
+        it('getUnassignedHackers lists checked-in hackers without a team once', async () => {
+            const a = await createTeamWithNewUser('A');
+            // never checks in so should not be listed
+            await mockCaller(trpcClient, { email: 'absent@surge.com' });
+
+            for (const title of ['Opening', 'Lunch']) {
+                const [event] = await databaseClient
+                    .insert(events)
+                    .values({
+                        hackathonId: hackathon.id,
+                        title,
+                        color: 'red',
+                        startDate: TEST_HACKING_START,
+                        endDate: TEST_HACKING_START,
+                        location: 'SFU',
+                    })
+                    .returning();
+                await databaseClient.insert(checkIns).values([
+                    { eventId: event.id, userId: user!.id },
+                    { eventId: event.id, userId: a.userId },
+                ]);
+            }
+
+            const hackers = await trpcClient.teams.getUnassignedHackers({
+                hackathonId: hackathon.id,
+            });
+            assert.deepEqual(
+                hackers.map((h) => h.userId),
+                [user!.id]
+            );
+        });
+
+        it('updateProject changes the tracks and kind shown on the team', async () => {
+            const a = await createTeamWithNewUser('A');
+            const [project] = await databaseClient
+                .insert(devpostProjects)
+                .values({
+                    hackathonId: hackathon.id,
+                    teamId: a.team.id,
+                    title: 'Robot',
+                })
+                .returning();
+            assert.equal(project.kind, 'software');
+
+            await trpcClient.teams.updateProject({
+                projectId: project.id,
+                tracks: ['Best Hardware'],
+                kind: 'hardware',
+            });
+
+            const [team] = await trpcClient.teams.getTeamsForAdmin({
+                hackathonId: hackathon.id,
+            });
+            assert.equal(team.projects[0].kind, 'hardware');
+            assert.deepEqual(team.projects[0].tracks, ['Best Hardware']);
+        });
+
+        it('blocks non-admins', async () => {
+            const a = await createTeamWithNewUser('A');
+            const hackathonId = hackathon.id;
+            await mockCaller(trpcClient, {
+                email: 'hacker@surge.com',
+                userRole: 'user',
+            });
+
+            const calls = [
+                trpcClient.teams.getTeamsForAdmin({ hackathonId }),
+                trpcClient.teams.getUnassignedHackers({ hackathonId }),
+                trpcClient.teams.setUserTeam({
+                    hackathonId,
+                    userId: a.userId,
+                    teamId: null,
+                }),
+                trpcClient.teams.updateProject({
+                    projectId: 1,
+                    tracks: [],
+                    kind: 'software',
+                }),
+            ];
+            for (const call of calls) {
+                await expect(call).rejects.toThrowError('UNAUTHORIZED');
+            }
+        });
     });
 });

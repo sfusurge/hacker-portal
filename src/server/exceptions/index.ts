@@ -29,6 +29,7 @@ export type Id = string | number;
 export type ResourceType =
     | 'user'
     | 'team'
+    | 'project'
     | 'hackathon'
     | 'application'
     | 'image'
