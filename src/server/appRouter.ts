@@ -22,6 +22,7 @@ import { emailsRouter } from './routers/emailsRouter';
 import { emailQueueRouter } from './routers/emailQueueRouter';
 import { shopRouter } from './routers/shopRouter';
 import { sponsorAccessRouter } from './routers/sponsorAccessRouter';
+import { devpostProjectsRouter } from './routers/devpostProjectsRouter';
 
 export const appRouter = router({
     health_check: publicProcedure.query(() => {
@@ -52,6 +53,7 @@ export const appRouter = router({
     emailQueue: emailQueueRouter,
     shop: shopRouter,
     sponsorAccess: sponsorAccessRouter,
+    devpostProjects: devpostProjectsRouter,
 });
 
 // For server side call in unit test
